@@ -4,8 +4,10 @@ import { furnitureCatalog, furnitureLabels, getFurniture } from '../room/furnitu
 import { normalizeRotation } from '../room/schema.js';
 import { formatSize } from '../room/units.js';
 import { useUnits } from './Units';
+import FurnitureTopView from './FurnitureTopView';
+import { FURNITURE_DRAG_TYPE } from './furnitureDrag';
 
-export default function FurniturePanel({ room, update, selectedId, select, onDelete }) {
+export default function FurniturePanel({ room, update, selectedId, select, onDelete, onDragChange }) {
   const { unit } = useUnits();
   const [type, setType] = useState('sofa');
   const [message, setMessage] = useState('');
@@ -21,12 +23,22 @@ export default function FurniturePanel({ room, update, selectedId, select, onDel
     select(item.id);
     setMessage(hasSpace ? `${asset.name} added in an open spot. Drag it in 2D or 3D, or use the controls below.` : `${asset.name} added in the center. There's no open spot left, so it overlaps another piece.`);
   }
+  function startDrag(event, pieceType) {
+    event.dataTransfer.setData(FURNITURE_DRAG_TYPE, pieceType);
+    event.dataTransfer.setData('text/plain', getFurniture(pieceType).name);
+    event.dataTransfer.effectAllowed = 'copy';
+    const icon = event.currentTarget.querySelector('.catalog-icon');
+    if (icon) event.dataTransfer.setDragImage(icon, icon.offsetWidth / 2, icon.offsetHeight / 2);
+    setType(pieceType);
+    setMessage('');
+    onDragChange?.(pieceType);
+  }
   function change(patch) {
     update({ furniture: room.furniture.map(item => item.id === selectedId ? { ...item, ...patch } : item) });
   }
   return <>
-    <h3>Add an object</h3><p className="panel-instruction">Choose a piece, then add it to your room.</p>
-    <div className="catalog" id="furniture-catalog" aria-label="Furniture catalog">{furnitureCatalog.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} onClick={() => { setType(item.type); setMessage(''); }}><span aria-hidden="true">{item.symbol}</span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
+    <h3>Add an object</h3><p className="panel-instruction">Drag a piece onto the room, or choose one and add it.</p>
+    <div className="catalog" id="furniture-catalog" aria-label="Furniture catalog">{furnitureCatalog.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} draggable={canPlaceFurniture(room, item.type)} onDragStart={event => startDrag(event, item.type)} onDragEnd={() => onDragChange?.(null)} onClick={() => { setType(item.type); setMessage(''); }}><span className="catalog-icon" aria-hidden="true"><FurnitureTopView type={item.type} fit/></span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
     <button disabled={!fits} onClick={add}>+ Add {asset.name.toLowerCase()} to room</button>
     {!fits && <p className="notice">This piece is too large for the room. Choose a smaller piece or adjust the room dimensions.</p>}
     <p className="placement-status" role="status">{message || 'New pieces go in the open spot nearest the center.'}</p>

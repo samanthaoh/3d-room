@@ -2,10 +2,24 @@ import { useRef } from 'react';
 import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
 import { getFurniture } from '../room/furniture.js';
 import { formatLength } from '../room/units.js';
+import FurnitureTopView from './FurnitureTopView';
+import { carriesFurniture, draggedFurniture } from './furnitureDrag';
 import { useUnits } from './Units';
-export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform }) {
+export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture }) {
   const { unit } = useUnits();
   const drag = useRef(null);
+  const scene = useRef(null);
+  // Catalog pieces dropped anywhere on the stage land at that point on the floor plan.
+  const dropProps = flat && onDropFurniture ? {
+    onDragOver: event => { if (!carriesFurniture(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; },
+    onDrop: event => {
+      const type = draggedFurniture(event);
+      if (!type || !scene.current) return;
+      event.preventDefault();
+      const rect = scene.current.getBoundingClientRect();
+      onDropFurniture(type, { x: (event.clientX - rect.left) / rect.width * 100, y: (event.clientY - rect.top) / rect.height * 100 });
+    },
+  } : {};
   function begin(event, item) {
     if (!flat || !onTransform || tool === 'camera' || event.button !== 0 || drag.current) return;
     event.preventDefault();
@@ -26,11 +40,11 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
     drag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
-  return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview`} role={onSelect ? "group" : "img"}>
-    <div className="room-scene" style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
+  return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview`} role={onSelect ? "group" : "img"} {...dropProps}>
+    <div ref={scene} className="room-scene" style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
       <div className="wall wall-back"/><div className="wall wall-side"/><div className="room-floor"/>
       <div className="window"><i/><i/></div>
-      {room.furniture.map((item) => { const asset = getFurniture(item.type); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, backgroundColor: asset.color, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><span>{asset.symbol}</span><small>{asset.name}</small></div> : null; })}
+      {room.furniture.map((item) => { const asset = getFurniture(item.type); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><FurnitureTopView type={item.type}/><small>{asset.name}</small></div> : null; })}
       <span className="dimension dimension-width">{formatLength(room.width, unit)}</span><span className="dimension dimension-depth">{formatLength(room.depth, unit)}</span>
     </div><span className="preview-caption">{flat ? '2D · Layout preview' : 'Illustrative room preview'}</span>
   </div>;

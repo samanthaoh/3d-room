@@ -75,3 +75,30 @@ test('skip link moves keyboard focus to the main content without leaving the pag
   await expect(page).toHaveURL(/#library$/);
   await expect(page.locator('main')).toBeFocused();
 });
+
+test('furniture can be dragged from the catalog onto the 3D and 2D room', async ({ page }) => {
+  // Tall enough that the catalog and the room are both on screen, so no scrolling interrupts a drag.
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto('/#furnish');
+  const catalog = page.locator('#furniture-catalog');
+  const fit = page.getByRole('region', { name: 'Furniture fit checks' });
+  // 3D: drop the bed on the middle of the view.
+  await catalog.getByRole('button', { name: /^Bed/ }).dragTo(page.locator('.room-3d canvas'));
+  await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
+  await expect(page.getByText('Bed placed where you dropped it.')).toBeVisible();
+  await expect(fit).toContainText('No boundary or overlap issues found.');
+  // 2D: drop a chair 80% across and 80% down the floor plan.
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  const floor = page.locator('.room-scene');
+  const box = await floor.boundingBox();
+  await catalog.getByRole('button', { name: /^Chair/ }).dragTo(floor, { targetPosition: { x: box.width * 0.8, y: box.height * 0.8 } });
+  await expect(page.getByRole('heading', { name: 'In your room · 2' })).toBeVisible();
+  // A 0.5 m chair is 10% of a 5 m room and 12.5% of a 4 m room, so its corner sits half that before the drop point.
+  expect(Math.abs(Number(await page.getByRole('slider', { name: /Horizontal/ }).inputValue()) - 75)).toBeLessThan(1);
+  expect(Math.abs(Number(await page.getByRole('slider', { name: /Vertical/ }).inputValue()) - 73.75)).toBeLessThan(1);
+  // A drop past the edge keeps the piece inside the room.
+  await catalog.getByRole('button', { name: /^Couch/ }).dragTo(floor, { targetPosition: { x: box.width - 2, y: 2 } });
+  await expect(page.getByRole('heading', { name: 'In your room · 3' })).toBeVisible();
+  expect(Number(await page.getByRole('slider', { name: /Horizontal/ }).inputValue())).toBeCloseTo(60, 0);
+  await expect(fit).not.toContainText('extends beyond the room boundary');
+});

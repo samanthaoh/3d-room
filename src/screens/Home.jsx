@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import FurnitureTopView from '../components/FurnitureTopView';
 import HeroRoom3D from '../components/HeroRoom3D';
 import Reveal from '../components/Reveal';
 import { FurnishArt, StyleArt, UploadArt } from '../components/StepArt';
@@ -72,7 +73,7 @@ export default function Home({ start, openSample, navigate }) {
         <Reveal className="feature-tile">
           <h3>Every piece at real size.</h3>
           <p>Each piece keeps its true width and depth, whatever size your room is.</p>
-          <ul className="tile-list tile-demo">{['sofa', 'bed', 'table', 'bookshelf'].map(type => { const piece = getFurniture(type); return <li key={type}><span className="swatch" style={{ background: piece.color }} aria-hidden="true"/>{piece.name}<span className="tile-value">{formatSize(piece.width, piece.depth, unit)}</span></li>; })}</ul>
+          <ul className="tile-list tile-demo">{['sofa', 'bed', 'table', 'bookshelf'].map(type => { const piece = getFurniture(type); return <li key={type}><span className="swatch" aria-hidden="true"><FurnitureTopView type={type} fit/></span>{piece.name}<span className="tile-value">{formatSize(piece.width, piece.depth, unit)}</span></li>; })}</ul>
         </Reveal>
         <Reveal className="feature-tile" delay={100}>
           <h3>Warnings as you go.</h3>

@@ -1,66 +1,294 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getFurniture } from '../room/furniture.js';
 
-// Procedural assets need no downloads, textures, or external model licenses.
+// Procedural assets need no downloads, image files, or external model licenses.
 // Every call returns an independently owned group; dispose its meshes on removal.
+//
+// The pieces follow modern Scandinavian furniture: light oak, slim tapered legs, soft
+// upholstered cushions and little ornament. Proportions use common retail dimensions:
+// sofa seats about 45 cm high and arms about 62 cm; dining tables 75 cm with a 46 cm
+// chair seat and roughly 28 cm of knee clearance; a bed frame near 35 cm with a 25 cm
+// mattress and a headboard at the catalog height (sources: Castlery, Wayfair and IKEA
+// BJÖRKSNÄS product dimensions). Each model is scaled to its exact catalog footprint so
+// fit checks and the 3D view always agree.
+
+const OAK = '#d4b28a';
+const OAK_DARK = '#b48b62';
+const LINEN = '#f3efe6';
+const OAT = '#e3d8c4';
+const PAINTED = '#f1eee6';
+
+// Seeded random numbers, so every copy of a model is identical.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Wood grain and fabric weave are drawn once on a canvas in the browser. Node tests
+// have no canvas, so they get plain colors.
+const textures = new Map();
+function texture(kind) {
+  if (typeof document === 'undefined') return null;
+  if (textures.has(kind)) return textures.get(kind);
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const random = seeded(kind.length * 977);
+  if (kind.startsWith('oak')) {
+    canvas.width = canvas.height = 512;
+    context.fillStyle = OAK;
+    context.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 150; i++) {
+      const y = random() * 512;
+      const wave = 2 + random() * 6;
+      const length = 0.004 + random() * 0.01;
+      context.strokeStyle = `rgba(${120 + random() * 30}, ${82 + random() * 20}, ${48 + random() * 15}, ${0.05 + random() * 0.16})`;
+      context.lineWidth = 0.6 + random() * 2.2;
+      context.beginPath();
+      for (let x = 0; x <= 512; x += 8) {
+        const offset = Math.sin(x * length + i) * wave + Math.sin(x * length * 3.1 + i * 2) * wave * 0.3;
+        if (x === 0) context.moveTo(x, y + offset); else context.lineTo(x, y + offset);
+      }
+      context.stroke();
+    }
+  } else {
+    canvas.width = canvas.height = 256;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) {
+      const shade = 226 + Math.floor(random() * 29);
+      context.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+      context.fillRect(Math.floor(random() * 256), Math.floor(random() * 256), 1, 1);
+    }
+    context.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+    context.lineWidth = 1;
+    for (let i = 0; i < 256; i += 3) {
+      context.beginPath(); context.moveTo(i, 0); context.lineTo(i, 256); context.stroke();
+      context.beginPath(); context.moveTo(0, i + 1); context.lineTo(256, i + 1); context.stroke();
+    }
+  }
+  const result = new THREE.CanvasTexture(canvas);
+  result.colorSpace = THREE.SRGBColorSpace;
+  result.wrapS = result.wrapT = THREE.RepeatWrapping;
+  result.anisotropy = 4;
+  if (kind === 'oak-vertical') { result.center.set(0.5, 0.5); result.rotation = Math.PI / 2; }
+  if (kind === 'fabric') result.repeat.set(3, 3);
+  textures.set(kind, result);
+  return result;
+}
+
+const materials = {
+  oak: (vertical = false) => {
+    const map = texture(vertical ? 'oak-vertical' : 'oak');
+    return new THREE.MeshStandardMaterial({ color: map ? '#ffffff' : OAK, map, roughness: 0.62 });
+  },
+  fabric: color => new THREE.MeshStandardMaterial({ color, map: texture('fabric'), roughness: 0.96 }),
+  paint: color => new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
+  ceramic: color => new THREE.MeshStandardMaterial({ color, roughness: 0.45 }),
+  metal: color => new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.35 }),
+  leaf: color => new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide }),
+};
+
+function builder(group) {
+  function add(geometry, material, x, y, z, rotation = [0, 0, 0]) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(...rotation);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  }
+  return {
+    add,
+    // A box with softly rounded edges; radius 0 gives a crisp box.
+    box(width, height, depth, x, y, z, material, radius = 0.006, rotation) {
+      const r = Math.min(radius, width / 2, height / 2, depth / 2) * 0.999;
+      const geometry = r > 0.0005 ? new RoundedBoxGeometry(width, height, depth, 3, r) : new THREE.BoxGeometry(width, height, depth);
+      return add(geometry, material, x, y, z, rotation);
+    },
+    // A round leg that narrows toward the floor, standing on y = bottom.
+    leg(x, z, height, top, foot, material, bottom = 0) {
+      return add(new THREE.CylinderGeometry(top, foot, height, 14), material, x, bottom + height / 2, z);
+    },
+    // A horizontal round rail between two points at the same height.
+    rail(from, to, y, radius, material) {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const mesh = add(new THREE.CylinderGeometry(radius, radius, length, 10), material, (from[0] + to[0]) / 2, y, (from[1] + to[1]) / 2);
+      mesh.rotation.set(0, -Math.atan2(to[1] - from[1], to[0] - from[0]), Math.PI / 2, 'YXZ');
+      return mesh;
+    },
+  };
+}
+
+function buildSofa(group, asset) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak(true);
+  const upholstery = materials.fabric(asset.color);
+  const accent = materials.fabric('#c98f6e');
+  const oat = materials.fabric(OAT);
+  for (const x of [-0.88, 0.88]) for (const z of [-0.34, 0.34]) leg(x, z, 0.14, 0.022, 0.014, oak);
+  box(1.68, 0.2, 0.9, 0, 0.24, 0, upholstery, 0.03);
+  for (const side of [-1, 1]) box(0.16, 0.48, 0.9, side * 0.92, 0.38, 0, upholstery, 0.06);
+  box(1.68, 0.51, 0.16, 0, 0.595, -0.37, upholstery, 0.05);
+  for (const side of [-1, 1]) {
+    box(0.82, 0.13, 0.62, side * 0.42, 0.405, 0.07, upholstery, 0.05);
+    box(0.8, 0.4, 0.17, side * 0.42, 0.56, -0.23, upholstery, 0.07, [-0.12, 0, 0]);
+  }
+  box(0.4, 0.4, 0.12, -0.58, 0.6, -0.1, accent, 0.06, [-0.28, 0.12, 0.16]);
+  box(0.38, 0.38, 0.12, 0.6, 0.6, -0.1, oat, 0.06, [-0.28, -0.1, -0.14]);
+}
+
+function buildBed(group, asset) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const linen = materials.fabric(LINEN);
+  const duvet = materials.fabric(asset.color);
+  const throwBlanket = materials.fabric(OAT);
+  const headboardPad = materials.fabric('#d7dccd');
+  for (const x of [-0.74, 0.74]) for (const z of [-0.98, 0.98]) leg(x, z, 0.18, 0.03, 0.022, oakUp);
+  box(1.6, 0.16, 2.04, 0, 0.26, 0.03, oak, 0.012);
+  box(1.6, 1.05, 0.06, 0, 0.525, -1.02, oakUp, 0.012);
+  box(1.42, 0.56, 0.05, 0, 0.74, -0.97, headboardPad, 0.03);
+  box(1.5, 0.25, 1.96, 0, 0.465, 0.04, linen, 0.05);
+  box(1.56, 0.06, 1.44, 0, 0.62, 0.31, duvet, 0.03);
+  box(1.56, 0.04, 0.2, 0, 0.665, -0.36, materials.fabric('#eef0e8'), 0.02);
+  box(1.58, 0.03, 0.42, 0, 0.665, 0.74, throwBlanket, 0.015);
+  for (const x of [-0.36, 0.36]) box(0.62, 0.14, 0.4, x, 0.68, -0.76, linen, 0.065, [-0.22, 0, 0]);
+}
+
+function buildTable(group) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  box(1.2, 0.03, 0.75, 0, 0.735, 0, oak, 0.008);
+  for (const z of [-0.29, 0.29]) box(1.0, 0.07, 0.022, 0, 0.685, z, oak, 0.004);
+  for (const x of [-0.51, 0.51]) box(0.022, 0.07, 0.56, x, 0.685, 0, oak, 0.004);
+  for (const x of [-0.51, 0.51]) for (const z of [-0.29, 0.29]) leg(x, z, 0.72, 0.026, 0.017, oakUp);
+}
+
+function buildChair(group, asset) {
+  const { box, leg, rail } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const pad = materials.fabric(asset.color === '#ba9874' ? OAT : asset.color);
+  for (const x of [-0.2, 0.2]) {
+    leg(x, 0.19, 0.43, 0.018, 0.013, oakUp);
+    leg(x, -0.2, 0.9, 0.017, 0.014, oakUp);
+  }
+  rail([-0.2, 0.19], [-0.2, -0.2], 0.16, 0.008, oak);
+  rail([0.2, 0.19], [0.2, -0.2], 0.16, 0.008, oak);
+  rail([-0.2, 0], [0.2, 0], 0.16, 0.008, oak);
+  box(0.5, 0.035, 0.5, 0, 0.4325, 0, oak, 0.008);
+  box(0.44, 0.04, 0.42, 0, 0.47, 0.015, pad, 0.018);
+  box(0.5, 0.09, 0.03, 0, 0.855, -0.205, oak, 0.012);
+  for (const x of [-0.08, 0, 0.08]) box(0.026, 0.34, 0.016, x, 0.64, -0.205, oakUp, 0.005);
+}
+
+function buildDresser(group) {
+  const { box, leg, add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const body = materials.paint(PAINTED);
+  for (const x of [-0.54, 0.54]) for (const z of [-0.19, 0.17]) leg(x, z, 0.14, 0.02, 0.014, oakUp);
+  box(1.2, 0.72, 0.46, 0, 0.5, -0.02, body, 0.01);
+  box(1.2, 0.04, 0.47, 0, 0.88, -0.015, oak, 0.006);
+  const knob = materials.oak(true);
+  for (const y of [0.27, 0.5, 0.73]) {
+    box(1.13, 0.215, 0.02, 0, y, 0.22, oak, 0.004);
+    for (const x of [-0.28, 0.28]) add(new THREE.CylinderGeometry(0.014, 0.012, 0.02, 14), knob, x, y + 0.04, 0.24, [Math.PI / 2, 0, 0]);
+  }
+}
+
+function buildBookshelf(group) {
+  const { box } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  for (const side of [-1, 1]) box(0.025, 1.8, 0.35, side * 0.4375, 0.9, 0, oakUp, 0.004);
+  box(0.85, 1.74, 0.01, 0, 0.9, -0.17, materials.paint('#e8e2d6'), 0);
+  box(0.85, 0.06, 0.02, 0, 0.03, 0.155, oak, 0.003);
+  const shelves = [0.0725, 0.5, 0.925, 1.35, 1.7875];
+  for (const y of shelves) box(0.85, 0.025, 0.33, 0, y, 0, oak, 0.003);
+  const random = seeded(11);
+  const spines = ['#8b9a7c', '#d9cfbb', '#c98f6e', '#56636b', '#efe9dc', '#a7b5a0', '#7a6a58', '#c2b59b'].map(materials.paint);
+  // Books on the lower three shelves, leaving space for a vase and a stack on top.
+  [0.0725, 0.5, 0.925].forEach((shelf, row) => {
+    let x = -0.4 + random() * 0.05;
+    const end = row === 1 ? 0.12 : 0.38;
+    while (x < end) {
+      const thickness = 0.022 + random() * 0.025;
+      const height = 0.2 + random() * 0.11;
+      const depth = 0.15 + random() * 0.07;
+      box(thickness, height, depth, x + thickness / 2, shelf + 0.0125 + height / 2, 0.02, spines[Math.floor(random() * spines.length)], 0.002);
+      x += thickness + 0.002 + (random() < 0.12 ? 0.03 : 0);
+    }
+  });
+  // A leaning book, a short stack and a small vase on the higher shelves.
+  box(0.03, 0.24, 0.17, 0.3, 0.5 + 0.0125 + 0.12, 0.02, spines[3], 0.002, [0, 0, -0.28]);
+  for (const [index, color] of [spines[1], spines[0], spines[2]].entries()) box(0.24 - index * 0.02, 0.03, 0.17, -0.22, 1.35 + 0.0125 + 0.015 + index * 0.03, 0.02, color, 0.003);
+  const vase = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.055, 0.04], [0.05, 0.1], [0.028, 0.15], [0.03, 0.17], [0, 0.17]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  builder(group).add(vase, materials.ceramic('#ede6d8'), 0.2, 1.3625, 0.02);
+}
+
+function buildPlant(group, asset) {
+  const { add } = builder(group);
+  const random = seeded(29);
+  // A ceramic pot with a rim and soil, then a fiddle-leaf fig rising out of it.
+  const pot = new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.145, 0.03], [0.17, 0.3], [0.18, 0.31], [0.18, 0.34], [0.16, 0.34], [0.15, 0.32], [0, 0.32]].map(([r, y]) => new THREE.Vector2(r, y)), 40);
+  add(pot, materials.ceramic('#e9e3d8'), 0, 0, 0);
+  add(new THREE.CylinderGeometry(0.15, 0.15, 0.01, 32), materials.paint('#4a3b2e'), 0, 0.325, 0);
+  const stem = materials.paint('#6b5a43');
+  const greens = ['#4f7038', '#5d7f43', asset.color].map(materials.leaf);
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.bezierCurveTo(0.075, 0.03, 0.07, 0.13, 0, 0.17);
+  leafShape.bezierCurveTo(-0.07, 0.13, -0.075, 0.03, 0, 0);
+  const leafGeometry = new THREE.ShapeGeometry(leafShape, 8);
+  const stems = [[0.02, 0.0, 0.08, 0.04], [-0.03, 0.02, -0.07, 0.06], [0.0, -0.03, 0.03, -0.08]];
+  stems.forEach(([x, z, leanX, leanZ], index) => {
+    const height = 0.62 - index * 0.08;
+    const trunk = add(new THREE.CylinderGeometry(0.008, 0.011, height, 8), stem, x + leanX / 2, 0.33 + height / 2, z + leanZ / 2);
+    trunk.rotation.set(leanZ / height, 0, -leanX / height);
+    const leaves = 9 - index * 2;
+    for (let i = 0; i < leaves; i++) {
+      const share = (i + 1) / (leaves + 1);
+      const pivot = new THREE.Group();
+      pivot.position.set(x + leanX * share, 0.33 + height * (0.35 + share * 0.65), z + leanZ * share);
+      pivot.rotation.y = i * 2.4 + index + random() * 0.5;
+      const leaf = new THREE.Mesh(leafGeometry, greens[Math.floor(random() * greens.length)]);
+      const size = 0.8 + random() * 0.5;
+      leaf.scale.set(size, size, size);
+      leaf.rotation.set(0.9 + random() * 0.4 - share * 0.4, 0, (random() - 0.5) * 0.5);
+      leaf.castShadow = true;
+      pivot.add(leaf);
+      group.add(pivot);
+    }
+  });
+}
+
+const builders = { sofa: buildSofa, bed: buildBed, table: buildTable, chair: buildChair, dresser: buildDresser, bookshelf: buildBookshelf, plant: buildPlant };
+
 export function createFurnitureModel(type) {
   const asset = getFurniture(type);
-  if (!asset) return null;
+  const build = builders[type];
+  if (!asset || !build) return null;
   const group = new THREE.Group();
   group.name = asset.name;
-  const wood = '#ad8660';
-  const dark = '#69533e';
-  function box(w, h, d, x, y, z, color = asset.color) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-  }
-  function legs(w, d, height) {
-    for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) {
-      for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) box(0.07, height, 0.07, x, height / 2, z, dark);
-    }
-  }
-  if (type === 'bed') {
-    legs(1.6, 2, 0.22);
-    box(1.6, 0.2, 2.1, 0, 0.27, 0, wood);
-    box(1.5, 0.2, 1.95, 0, 0.47, 0.025, '#f3efe3');
-    box(1.52, 0.06, 1.3, 0, 0.6, 0.32);
-    box(1.6, 1.05, 0.08, 0, 0.525, -1.01, wood);
-    for (const x of [-0.38, 0.38]) box(0.6, 0.12, 0.36, x, 0.63, -0.65, '#faf7ee');
-  } else if (type === 'sofa') {
-    legs(1.9, 0.8, 0.15);
-    box(2, 0.22, 0.9, 0, 0.25, 0);
-    box(2, 0.5, 0.16, 0, 0.6, -0.37);
-    for (const x of [-0.91, 0.91]) box(0.18, 0.42, 0.9, x, 0.42, 0);
-    for (const x of [-0.41, 0.41]) box(0.79, 0.14, 0.7, x, 0.43, 0.07, '#d5ddcb');
-  } else if (type === 'table') {
-    legs(1.2, 0.75, 0.68);
-    box(1.2, 0.07, 0.75, 0, 0.715, 0);
-  } else if (type === 'chair') {
-    legs(0.5, 0.5, 0.43);
-    box(0.5, 0.07, 0.5, 0, 0.465, 0);
-    box(0.5, 0.4, 0.07, 0, 0.7, -0.215);
-  } else if (type === 'dresser') {
-    legs(1.15, 0.45, 0.1);
-    box(1.2, 0.8, 0.48, 0, 0.5, -0.01);
-    for (const y of [0.24, 0.49, 0.74]) {
-      box(1.12, 0.22, 0.02, 0, y, 0.24, '#d2b493');
-      box(0.22, 0.025, 0.02, 0, y, 0.24, dark);
-    }
-  } else if (type === 'bookshelf') {
-    box(0.9, 1.8, 0.035, 0, 0.9, -0.1575);
-    for (const x of [-0.425, 0.425]) box(0.05, 1.8, 0.35, x, 0.9, 0);
-    for (const y of [0.025, 0.46, 0.9, 1.34, 1.775]) box(0.9, 0.05, 0.35, 0, y, 0);
-    for (const [i, color] of ['#75866b', '#caaa8d', '#d9d4be', '#8d9b99'].entries()) box(0.1, 0.3, 0.22, -0.3 + i * 0.12, 0.635, 0, color);
-  } else if (type === 'plant') {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.32, 12), new THREE.MeshStandardMaterial({ color: '#d2b397' }));
-    pot.position.y = 0.16;
-    group.add(pot);
-    box(0.04, 0.5, 0.04, 0, 0.52, 0, wood);
-    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshStandardMaterial({ color: asset.color, roughness: 1 }));
-    leaves.scale.y = 1.4;
-    leaves.position.y = 0.75;
-    group.add(leaves);
-  }
+  // The details are built inside a holder, then fitted to the exact catalog size and
+  // centered on the floor, so placement and fit checks match what people see.
+  const holder = new THREE.Group();
+  build(holder, asset);
+  group.add(holder);
+  const bounds = new THREE.Box3().setFromObject(holder);
+  const size = bounds.getSize(new THREE.Vector3());
+  holder.scale.set(asset.width / size.x, asset.height / size.y, asset.depth / size.z);
+  const center = bounds.getCenter(new THREE.Vector3());
+  holder.position.set(-center.x * holder.scale.x, -bounds.min.y * holder.scale.y, -center.z * holder.scale.z);
   return group;
 }

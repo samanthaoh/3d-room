@@ -34,6 +34,19 @@ export function findOpenSpot(room, type) {
   }) ?? null;
 }
 
+/**
+ * A piece dropped onto the room: centered on the drop point (in floor-plan percent),
+ * then nudged so its unrotated footprint stays inside the room.
+ */
+export function placeFurnitureAt(room, type, center) {
+  if (!canPlaceFurniture(room, type)) throw new Error('Furniture does not fit in this room.');
+  const asset = getFurniture(type);
+  const spanX = asset.width / room.width * 100;
+  const spanY = asset.depth / room.depth * 100;
+  const clamp = (value, max) => Math.min(Math.max(Number.isFinite(value) ? value : max / 2, 0), max);
+  return { ...createFurnitureItem(type), x: clamp(center.x - spanX / 2, 100 - spanX), y: clamp(center.y - spanY / 2, 100 - spanY) };
+}
+
 // New pieces go in the open spot nearest the center; a full room falls back to the center.
 export function placeFurniture(room, type) {
   if (!canPlaceFurniture(room, type)) throw new Error('Furniture does not fit in this room.');
