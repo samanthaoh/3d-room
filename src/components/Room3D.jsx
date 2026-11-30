@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { createFurnitureModel } from '../assets/furniture.js';
 import { furnitureTransform } from '../room/schema.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { carriesFurniture, draggedFurniture } from './furnitureDrag';
 
-export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTransform }) {
+export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture }) {
   const host = useRef(null);
   const actions = useRef({});
   const cameraState = useRef(null);
-  const callbacks = useRef({ onSelect, onTransform });
-  callbacks.current = { onSelect, onTransform };
+  const callbacks = useRef({ onSelect, onTransform, onDropFurniture });
+  callbacks.current = { onSelect, onTransform, onDropFurniture };
   const editable = Boolean(onTransform);
   const selectable = Boolean(onSelect);
   const [error, setError] = useState('');
@@ -53,12 +54,22 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     scene.add(new THREE.HemisphereLight(0xffffff, 0x899377, 2.5));
     const light = new THREE.DirectionalLight(0xffffff, 3);
     light.position.set(4, 8, 6);
+    // Soft shadows ground the furniture on the floor.
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    light.castShadow = true;
+    light.shadow.mapSize.set(2048, 2048);
+    const reach = Math.max(room.width, room.depth) / 2 + 1;
+    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 40 });
+    light.shadow.bias = -0.0004;
+    light.shadow.normalBias = 0.02;
     scene.add(light);
     const polygon = floorPolygon(room);
     if (signedArea(polygon) < 0) polygon.reverse();
     const shape = new THREE.Shape(polygon.map(p => new THREE.Vector2(p.x - room.width / 2, room.depth / 2 - p.y)));
     const floorMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: room.floorColor, roughness: 0.85, side: THREE.DoubleSide }));
     floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
     scene.add(floorMesh);
     // Interior-facing planes hide near walls from outside, keeping the room visible.
     const wallMaterial = new THREE.MeshStandardMaterial({ color: room.wallColor, side: THREE.FrontSide, roughness: 0.9 });
@@ -67,6 +78,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(b.x - a.x, b.y - a.y), room.height), wallMaterial);
       wall.position.set((a.x + b.x - room.width) / 2, room.height / 2, (a.y + b.y - room.depth) / 2);
       wall.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x);
+      wall.receiveShadow = true;
       scene.add(wall);
     });
     const models = new Map();
@@ -173,6 +185,22 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     };
     renderer.domElement.addEventListener('webglcontextlost', contextLost);
     renderer.domElement.addEventListener('webglcontextrestored', contextRestored);
+    // Catalog pieces dropped on the 3D view land where the pointer meets the floor.
+    const dragOver = event => {
+      if (!callbacks.current.onDropFurniture || !carriesFurniture(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    };
+    const dropPiece = event => {
+      const type = draggedFurniture(event);
+      if (!callbacks.current.onDropFurniture || !type) return;
+      event.preventDefault();
+      cast(event);
+      const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+      callbacks.current.onDropFurniture(type, point ? { x: (point.x / room.width + 0.5) * 100, y: (point.z / room.depth + 0.5) * 100 } : { x: 50, y: 50 });
+    };
+    container.addEventListener('dragover', dragOver);
+    container.addEventListener('drop', dropPiece);
     const resize = new ResizeObserver(() => {
       const { width, height } = container.getBoundingClientRect();
       camera.aspect = width / Math.max(height, 1);
@@ -199,6 +227,8 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       renderer.domElement.removeEventListener('pointerup', pointerUp, true);
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
+      container.removeEventListener('dragover', dragOver);
+      container.removeEventListener('drop', dropPiece);
       resize.disconnect();
       controls.dispose();
       const materials = new Set();

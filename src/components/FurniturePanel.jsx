@@ -1,12 +1,14 @@
-import { placeFurniture } from '../room/placement.js';
+import { canPlaceFurniture, placeFurniture } from '../room/placement.js';
 import { useState } from 'react';
 import ObjectDimensions from './ObjectDimensions';
 import { furnitureCatalog, furnitureLabels, getFurniture, furnitureAsset } from '../room/furniture.js';
 import { normalizeRotation } from '../room/schema.js';
 import { formatSize, formatLength } from '../room/units.js';
 import { useUnits } from './Units';
+import FurnitureTopView from './FurnitureTopView';
+import { FURNITURE_DRAG_TYPE } from './furnitureDrag';
 
-export default function FurniturePanel({ room, update, selectedId, select, onDelete }) {
+export default function FurniturePanel({ room, update, selectedId, select, onDelete, onDragChange }) {
   const { unit } = useUnits();
   const [type, setType] = useState('sofa');
   const [message, setMessage] = useState('');
@@ -29,13 +31,23 @@ export default function FurniturePanel({ room, update, selectedId, select, onDel
     setLastAdded(null);
     setMessage('Added object removed.');
   }
+  function startDrag(event, pieceType) {
+    event.dataTransfer.setData(FURNITURE_DRAG_TYPE, pieceType);
+    event.dataTransfer.setData('text/plain', getFurniture(pieceType).name);
+    event.dataTransfer.effectAllowed = 'copy';
+    const icon = event.currentTarget.querySelector('.catalog-icon');
+    if (icon) event.dataTransfer.setDragImage(icon, icon.offsetWidth / 2, icon.offsetHeight / 2);
+    setType(pieceType);
+    setMessage('');
+    onDragChange?.(pieceType);
+  }
   function change(patch) {
     update({ furniture: room.furniture.map(item => item.id === selectedId ? { ...item, ...patch } : item) });
   }
   return <>
-    <h3>Add an object</h3><p className="panel-instruction">Choose a piece, set its size, then add it. Each object can have its own dimensions.</p>
+    <h3>Add an object</h3><p className="panel-instruction">Choose a piece, set its size, then add it. Each object can have its own dimensions. Or drag a catalog piece into the room at its default size.</p>
     <label className="catalog-search">1. Find an object<input id="furniture-search" type="search" placeholder="Search furniture…" value={query} onChange={event => setQuery(event.target.value)}/></label>
-    <div className="catalog" id="furniture-catalog" aria-label="Furniture catalog">{catalog.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} onClick={() => { setType(item.type); setMessage(''); }}><span aria-hidden="true">{item.symbol}</span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
+    <div className="catalog" id="furniture-catalog" aria-label="Furniture catalog">{catalog.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} draggable={canPlaceFurniture(room, item.type)} onDragStart={event => startDrag(event, item.type)} onDragEnd={() => onDragChange?.(null)} onClick={() => { setType(item.type); setMessage(''); }}><span className="catalog-icon" aria-hidden="true"><FurnitureTopView type={item.type} fit/></span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
     {!catalog.length && <div className="catalog-empty"><p>No objects match “{query}”.</p><button className="text-button" onClick={() => setQuery('')}>Clear search</button></div>}
     <div className="object-to-add"><div className="object-summary"><span aria-hidden="true">{asset.symbol}</span><div><strong>{asset.name}</strong><small>Customize before adding</small></div></div><ObjectDimensions key={type} value={asset} type={type} room={room} adding onApply={add}/></div>
     <div className="placement-feedback"><p className="placement-status" role="status">{message}</p>{lastAdded && room.furniture.some(item => item.id === lastAdded) && <><button className="text-button" onClick={() => document.querySelector('.canvas-panel')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>View in room ↑</button><button className="text-button" onClick={undoAdd}>Undo add</button></>}</div>

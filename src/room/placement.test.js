@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRoom } from './model.js';
 import { furnitureCatalog } from './furniture.js';
 import { furnitureTransform, isRoom } from './schema.js';
-import { canPlaceFurniture, placeFurniture } from './placement.js';
+import { canPlaceFurniture, placeFurniture, placeFurnitureAt } from './placement.js';
 import { checkFurnitureFit } from './fit.js';
 
 test('each catalog piece starts centered, has a unique instance ID, and matches the shared schema', () => {
@@ -32,6 +32,18 @@ test('a room with no open spot still places the piece, at the center', () => {
   const second = placeFurniture(room, 'bed');
   const transform = furnitureTransform(room, second);
   assert.ok(Math.abs(transform.x) < 1e-10 && Math.abs(transform.z) < 1e-10);
+});
+
+test('a dropped piece is centered on the drop point and kept inside the room', () => {
+  const room = createRoom();
+  const centered = placeFurnitureAt(room, 'chair', { x: 50, y: 50 });
+  const transform = furnitureTransform(room, centered);
+  assert.ok(Math.abs(transform.x) < 1e-10 && Math.abs(transform.z) < 1e-10);
+  const corner = placeFurnitureAt(room, 'sofa', { x: 99, y: -20 });
+  assert.equal(corner.x, 60);
+  assert.equal(corner.y, 0);
+  assert.deepEqual(checkFurnitureFit({ ...room, furniture: [corner] }), []);
+  assert.throws(() => placeFurnitureAt({ ...room, width: 1, depth: 1, height: 1 }, 'bed', { x: 50, y: 50 }));
 });
 
 test('placement rejects unknown and oversized pieces including height', () => {
