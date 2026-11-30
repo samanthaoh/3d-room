@@ -186,3 +186,19 @@ The home page follows one idea per section: the hero, **Three steps. That's it.*
 The hero's 3D scene (`src/components/HeroRoom3D.jsx`) builds the Sage & Oak sample in plain Three.js: the room outline draws itself on the floor, the walls rise, then each piece of furniture rises out of the floor (pieces below the floor are clipped). After about five seconds the room turns slowly and visitors can drag to look around. Walls between the camera and the room drop to a low ledge so the inside stays visible, and two chips show the room's size in the chosen unit. Pause animation and Replay animation control playback; the loop only runs while the hero is on screen. Reduced-motion visitors see the finished room without motion controls, and browsers without WebGL see a still 2D preview. The scene uses its own copy of the sample and never changes the current project. Sections below the hero fade in once as they scroll into view, except with reduced motion.
 
 Verify with `npm run test:e2e -- tests/home-demo.spec.js`.
+
+### Nonrectangular rooms
+
+Check walls → Room shape offers Rectangle, L-shaped, and U-shaped outlines. Expand **Customize corners** to enter boundary corners in metres or feet, add a corner after an existing one, or remove corners. X is measured from the left and Y from the top of the overall bounds. Apply outline validates all corners together: 3–24 distinct points, no crossing or overlapping edges, and coordinates reaching the overall width and length. Angled walls are supported; internal holes are not. Shape buttons apply immediately; size presets preserve the current outline.
+
+Overall width and length scale the outline proportionally. Expand **Wall lengths** for actual segment measurements. Floor area uses the polygon area, including concave cutouts. Both previews, furniture fit warnings, new furniture placement, browser saves, and JSON exports use the same outline. Existing saves without an outline remain rectangular. Corner numbers appear in the 2D preview. Applying an overall resize resets unapplied corner edits.
+
+Verification: `npm test`, `npm run build`, and `npm run test:e2e -- tests/room-outline.spec.js`. For manual review, select L-shaped and U-shaped, edit a corner, inspect wall lengths and area in both units, try a crossing boundary, then resize, furnish, save, and reopen. Check that furniture in cutouts is flagged and the saved card retains the outline. The browser test captures 2D and 3D screenshots in its test output.
+
+### Object sizes and adding furniture
+
+In Furnish, search the catalog, choose a piece, and set its width, depth, and height before adding. Metres and feet are supported; each dimension must be 0.05–30 m. Fit feedback checks the configured size against the actual room outline and ceiling before adding, and warns when no open spot remains. Added objects are automatically selected; **View in room** returns to the preview and **Undo add** removes the last added object.
+
+Select an existing object and use **Edit size** in the preview toolbar to reach its dimension controls. Apply object dimensions updates only that instance; Use default size fills the catalog measurements for the next apply. Both previews, placement, overlap/boundary/height warnings, saved projects, and JSON exports use instance sizes. Resizing retains the object's position anchors and rotation; inspect fit warnings afterward. Models scale along each axis to match the entered outer dimensions.
+
+Validation: `npm test`; `npm run test:e2e -- tests/object-dimensions.spec.js tests/room-controls.spec.js tests/furniture-fit.spec.js tests/ux-fixes.spec.js`. Manual checks: search and clear an unmatched term, add two differently sized couches, edit one in feet, inspect both views, undo an addition, restore defaults, then save/reopen. Check desktop and mobile layouts; invalid or unapplied entries must leave the placed object unchanged.

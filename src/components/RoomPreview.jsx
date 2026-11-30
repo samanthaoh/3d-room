@@ -1,11 +1,14 @@
+import { roomOutline } from '../room/outline.js';
 import { useRef } from 'react';
 import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
-import { getFurniture } from '../room/furniture.js';
+import { furnitureAsset } from '../room/furniture.js';
 import { formatLength } from '../room/units.js';
 import { useUnits } from './Units';
 export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform }) {
   const { unit } = useUnits();
   const drag = useRef(null);
+  const outline = roomOutline(room);
+  const points = outline.map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   function begin(event, item) {
     if (!flat || !onTransform || tool === 'camera' || event.button !== 0 || drag.current) return;
     event.preventDefault();
@@ -27,10 +30,9 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview`} role={onSelect ? "group" : "img"}>
-    <div className="room-scene" style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
-      <div className="wall wall-back"/><div className="wall wall-side"/><div className="room-floor"/>
-      <div className="window"><i/><i/></div>
-      {room.furniture.map((item) => { const asset = getFurniture(item.type); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, backgroundColor: asset.color, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><span>{asset.symbol}</span><small>{asset.name}</small></div> : null; })}
+    <div className={`room-scene ${room.outline ? 'has-outline' : ''}`} style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
+      {room.outline ? <svg className="outline-floor" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Room outline"><polygon points={points} fill={room.floorColor} stroke={room.wallColor} strokeWidth="6" vectorEffect="non-scaling-stroke"/>{flat && outline.map(([x, y], i) => <text key={i} x={x * 92 + 4} y={y * 92 + 4} textAnchor="middle" dominantBaseline="central">{i + 1}</text>)}</svg> : <><div className="wall wall-back"/><div className="wall wall-side"/><div className="room-floor"/><div className="window"><i/><i/></div></>}
+      {room.furniture.map((item) => { const asset = furnitureAsset(item); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, backgroundColor: asset.color, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><span>{asset.symbol}</span><small>{asset.name}</small></div> : null; })}
       <span className="dimension dimension-width">{formatLength(room.width, unit)}</span><span className="dimension dimension-depth">{formatLength(room.depth, unit)}</span>
     </div><span className="preview-caption">{flat ? '2D · Layout preview' : 'Illustrative room preview'}</span>
   </div>;

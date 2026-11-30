@@ -1,0 +1,61 @@
+import { test, expect } from '@playwright/test';
+const newSize = page => page.getByRole('form', { name: 'New object dimensions', exact: true });
+const editSize = page => page.getByRole('form', { name: 'Selected object dimensions', exact: true });
+const saved = async page => {
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  return page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
+};
+
+test('search, customize, add, resize, undo and reopen independent objects', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto('/#furnish');
+  await page.getByRole('button', { name: '+ Add object', exact: true }).click();
+  await expect(page.locator('#furniture-search')).toBeFocused();
+  await page.locator('#furniture-search').fill('unknown');
+  await expect(page.getByText('No objects match')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await page.locator('#furniture-search').fill('couch');
+  await expect(page.locator('#furniture-catalog button')).toHaveCount(1);
+  await newSize(page).getByLabel('New object width (m)', { exact: true }).fill('1.5');
+  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  await expect(editSize(page).getByLabel('Selected object width (m)', { exact: true })).toHaveValue('1.5');
+  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  await page.getByRole('button', { name: 'Undo add', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
+  await page.locator('.placed-items button').first().click();
+  await editSize(page).getByLabel('Selected object width (m)', { exact: true }).fill('3');
+  await editSize(page).getByLabel('Selected object height (m)', { exact: true }).fill('3');
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
+  await expect(page.getByText('Couch 1 is taller than the room.')).toBeVisible();
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  expect(await page.locator('.furniture.sofa').evaluate(el => el.style.width)).toBe('60%');
+  const room = await saved(page);
+  expect(room.furniture[0]).toMatchObject({ width: 3, height: 3, depth: 0.9 });
+  await page.screenshot({ path: testInfo.outputPath('object-dimensions-desktop.png'), fullPage: true });
+  await page.reload();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('button', { name: 'Open My living room' }).click();
+  await page.locator('.placed-items button').first().click();
+  await expect(editSize(page).getByLabel('Selected object width (m)', { exact: true })).toHaveValue('3');
+});
+
+test('mobile dimensions validate atomically, support feet, and restore defaults', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#furnish');
+  await newSize(page).getByLabel('New object width (m)', { exact: true }).fill('');
+  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  await expect(newSize(page).locator('[aria-invalid=true]')).toHaveCount(1);
+  await newSize(page).getByRole('button', { name: 'Use default size' }).click();
+  await newSize(page).getByRole('button', { name: 'Feet', exact: true }).click();
+  await newSize(page).getByLabel('New object width (ft)', { exact: true }).fill('5');
+  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  expect((await saved(page)).furniture[0].width).toBeCloseTo(1.524);
+  await editSize(page).getByLabel('Selected object depth (ft)', { exact: true }).fill('-1');
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
+  expect((await saved(page)).furniture[0].depth).toBe(0.9);
+  await editSize(page).getByRole('button', { name: 'Use default size' }).click();
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
+  expect((await saved(page)).furniture[0].width).toBe(2);
+  await page.screenshot({ path: testInfo.outputPath('object-dimensions-mobile.png'), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

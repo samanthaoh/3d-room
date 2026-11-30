@@ -1,3 +1,4 @@
+import { floorPolygon, signedArea } from '../room/outline.js';
 import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -53,30 +54,24 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     const light = new THREE.DirectionalLight(0xffffff, 3);
     light.position.set(4, 8, 6);
     scene.add(light);
-    function box(width, height, depth, x, y, z, color) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
-      mesh.position.set(x, y, z);
-      scene.add(mesh);
-      return mesh;
-    }
-    box(room.width, 0.12, room.depth, 0, -0.06, 0, room.floorColor);
+    const polygon = floorPolygon(room);
+    if (signedArea(polygon) < 0) polygon.reverse();
+    const shape = new THREE.Shape(polygon.map(p => new THREE.Vector2(p.x - room.width / 2, room.depth / 2 - p.y)));
+    const floorMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: room.floorColor, roughness: 0.85, side: THREE.DoubleSide }));
+    floorMesh.rotation.x = -Math.PI / 2;
+    scene.add(floorMesh);
     // Interior-facing planes hide near walls from outside, keeping the room visible.
     const wallMaterial = new THREE.MeshStandardMaterial({ color: room.wallColor, side: THREE.FrontSide, roughness: 0.9 });
-    const height = room.height;
-    for (const [width, x, z, rotation] of [
-      [room.width, 0, -room.depth / 2, 0],
-      [room.width, 0, room.depth / 2, Math.PI],
-      [room.depth, -room.width / 2, 0, Math.PI / 2],
-      [room.depth, room.width / 2, 0, -Math.PI / 2],
-    ]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, height), wallMaterial);
-      wall.position.set(x, height / 2, z);
-      wall.rotation.y = rotation;
+    polygon.forEach((a, i) => {
+      const b = polygon[(i + 1) % polygon.length];
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(b.x - a.x, b.y - a.y), room.height), wallMaterial);
+      wall.position.set((a.x + b.x - room.width) / 2, room.height / 2, (a.y + b.y - room.depth) / 2);
+      wall.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x);
       scene.add(wall);
-    }
+    });
     const models = new Map();
     for (const item of room.furniture) {
-      const model = createFurnitureModel(item.type);
+      const model = createFurnitureModel(item.type, item);
       if (!model) continue;
       const transform = furnitureTransform(room, item);
       model.position.set(transform.x, transform.y, transform.z);

@@ -1,5 +1,6 @@
+import { validOutline } from './outline.js';
 import { isReferenceImage } from './reference.js';
-import { getFurniture } from './furniture.js';
+import { getFurniture, furnitureAsset, dimensionKeys, validFurnitureDimension } from './furniture.js';
 
 export const ROOM_SCHEMA_VERSION = 1;
 export const DEFAULT_WALL_HEIGHT = 2.7;
@@ -38,9 +39,11 @@ export function isRoom(room) {
   if (!color(room.wallColor) || !color(room.floorColor) || typeof room.source !== 'string' || !Array.isArray(room.furniture)) return false;
   if (room.updatedAt !== undefined && (typeof room.updatedAt !== 'string' || !Number.isFinite(Date.parse(room.updatedAt)) || new Date(room.updatedAt).toISOString() !== room.updatedAt)) return false;
   if (room.referenceImage !== undefined && !isReferenceImage(room.referenceImage)) return false;
+  if (room.outline !== undefined && !validOutline(room.outline)) return false;
   const ids = new Set();
   return room.furniture.every(item => {
     if (!item || !identifier(item.id) || ids.has(item.id) || !getFurniture(item.type)) return false;
+    if (!dimensionKeys.every(key => item[key] === undefined || validFurnitureDimension(item[key]))) return false;
     ids.add(item.id);
     return inRange(item.x, 0, 100) && inRange(item.y, 0, 100) && inRange(item.rotation, 0, 360) && item.rotation < 360;
   });
@@ -53,7 +56,7 @@ export function normalizeRoom(value) {
     ? { ...value, schemaVersion: ROOM_SCHEMA_VERSION, height: value.height ?? DEFAULT_WALL_HEIGHT }
     : { ...value };
   if (!isRoom(room)) return null;
-  return { ...room, furniture: room.furniture.map(item => ({ ...item })) };
+  return { ...room, ...(room.outline ? { outline: room.outline.map(point => [...point]) } : {}), furniture: room.furniture.map(item => ({ ...item })) };
 }
 
 export function createFurnitureItem(type) {
@@ -63,7 +66,7 @@ export function createFurnitureItem(type) {
 
 /** Convert the shared floor-plan coordinates to a centered, Y-up 3D scene. */
 export function furnitureTransform(room, item) {
-  const asset = getFurniture(item.type);
+  const asset = furnitureAsset(item);
   if (!asset) throw new Error(`Unknown furniture type: ${item.type}`);
   return {
     x: room.width * (item.x / 100 - 0.5) + asset.width / 2,

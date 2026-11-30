@@ -3,7 +3,7 @@ import { checkFurnitureFit } from '../room/fit.js';
 import { furnitureLabels } from '../room/furniture.js';
 
 export default function FurnitureFit({ room }) {
-  const warnings = useMemo(() => checkFurnitureFit(room), [room.width, room.depth, room.height, room.furniture]);
+  const warnings = useMemo(() => checkFurnitureFit(room), [room.width, room.depth, room.height, room.outline, room.furniture]);
   if (!room.furniture.length) return null;
   const labels = furnitureLabels(room.furniture);
   return <section className={`fit-feedback ${warnings.length ? 'has-warnings' : ''}`} aria-label="Furniture fit checks" aria-live="polite" aria-atomic="true">

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { getFurniture } from '../room/furniture.js';
+import { getFurniture, furnitureAsset } from '../room/furniture.js';
 
 // Procedural assets need no downloads, textures, or external model licenses.
 // Every call returns an independently owned group; dispose its meshes on removal.
-export function createFurnitureModel(type) {
+export function createFurnitureModel(type, dimensions = {}) {
   const asset = getFurniture(type);
   if (!asset) return null;
   const group = new THREE.Group();
@@ -62,5 +62,7 @@ export function createFurnitureModel(type) {
     leaves.position.y = 0.75;
     group.add(leaves);
   }
+  const size = furnitureAsset({ ...dimensions, type });
+  group.scale.set(size.width / asset.width, size.height / asset.height, size.depth / asset.depth);
   return group;
 }

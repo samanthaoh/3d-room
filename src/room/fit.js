@@ -1,10 +1,11 @@
-import { getFurniture } from './furniture.js';
+import { floorPolygon, footprintInside } from './outline.js';
+import { furnitureAsset } from './furniture.js';
 
 // Ignore numerical noise and edge contact; all coordinates are in metres.
 const EPSILON = 1e-7;
 
 export function furnitureFootprint(room, item) {
-  const asset = getFurniture(item.type);
+  const asset = furnitureAsset(item);
   const angle = item.rotation * Math.PI / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -39,10 +40,10 @@ export function checkFurnitureFit(room) {
   const footprints = room.furniture.map(item => furnitureFootprint(room, item));
   const warnings = [];
   room.furniture.forEach((item, index) => {
-    if (footprints[index].some(point => point.x < -EPSILON || point.y < -EPSILON || point.x > room.width + EPSILON || point.y > room.depth + EPSILON)) {
+    if (!footprintInside(footprints[index], floorPolygon(room))) {
       warnings.push({ type: 'boundary', itemIds: [item.id] });
     }
-    if (getFurniture(item.type).height > room.height + EPSILON) {
+    if (furnitureAsset(item).height > room.height + EPSILON) {
       warnings.push({ type: 'height', itemIds: [item.id] });
     }
     for (let other = index + 1; other < room.furniture.length; other++) {
