@@ -41,7 +41,8 @@ test('unavailable WebGL still permits arranging and saving through 2D', async ({
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await page.getByRole('slider', { name: /Horizontal/ }).fill('45');
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0].furniture[0].x)).toBe(45);
 });

@@ -38,3 +38,15 @@ test('the unit choice is remembered and storage failures fall back to metres', (
   assert.equal(readUnit(broken), 'metric');
   assert.doesNotThrow(() => writeUnit(broken, 'imperial'));
 });
+
+test('printed lengths are read in feet and inches or metric, and bare numbers use the chosen unit', async () => {
+  const { parseLength } = await import('./units.js');
+  const feet = (value, expected) => assert.ok(Math.abs(parseLength(value, 'imperial') - expected) < 1e-9, value);
+  feet(`8' 10"`, 2.6924); feet(`8'10"`, 2.6924); feet('8 ft 10 in', 2.6924); feet('8’ 10”', 2.6924); feet('8 10', 2.6924);
+  feet(`12'`, 3.6576); feet('12', 3.6576); feet('106"', 2.6924);
+  assert.ok(Math.abs(parseLength('2.7 m') - 2.7) < 1e-9);
+  assert.ok(Math.abs(parseLength('270 cm', 'imperial') - 2.7) < 1e-9);
+  assert.ok(Math.abs(parseLength('2700mm') - 2.7) < 1e-9);
+  assert.ok(Math.abs(parseLength('2,7') - 2.7) < 1e-9);
+  for (const bad of ['', 'abc', '0', `0'`, '-3', '8 10']) assert.equal(parseLength(bad, 'metric'), null, bad);
+});

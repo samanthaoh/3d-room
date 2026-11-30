@@ -37,3 +37,23 @@ export function readUnit(storage) {
 export function writeUnit(storage, unit) {
   try { storage?.setItem(UNIT_STORAGE_KEY, normalizeUnit(unit)); } catch { /* The choice still applies for this visit. */ }
 }
+
+/**
+ * Reads a length the way plans print it: 8' 10", 8'10", 8 ft 10 in, 10", 2.7 m, 270 cm or
+ * 2700 mm. A bare number (or "8 10" for feet and inches) uses the chosen unit. Returns metres,
+ * or null when the text isn't a length.
+ */
+export function parseLength(text, unit = 'metric') {
+  const value = String(text ?? '').trim().toLowerCase().replace(/[’′]/g, "'").replace(/[”″]/g, '"').replace(/,/g, '.');
+  const number = '(\\d+(?:\\.\\d+)?)';
+  let match = value.match(new RegExp(`^${number}\\s*(?:'|ft|feet|foot)\\s*(?:${number}\\s*(?:"|in|inch|inches)?)?$`));
+  if (match) return (Number(match[1]) * 12 + Number(match[2] ?? 0)) * 0.0254 || null;
+  match = value.match(new RegExp(`^${number}\\s*(?:"|in|inch|inches)$`));
+  if (match) return Number(match[1]) * 0.0254 || null;
+  match = value.match(new RegExp(`^${number}\\s*(m|metres?|meters?|cm|mm)$`));
+  if (match) return Number(match[1]) * { cm: 0.01, mm: 0.001 }[match[2]] || Number(match[1]) || null;
+  if (unit === 'imperial' && (match = value.match(new RegExp(`^${number}\\s+${number}$`)))) return (Number(match[1]) * 12 + Number(match[2])) * 0.0254 || null;
+  match = value.match(new RegExp(`^${number}$`));
+  if (match) return toMetres(Number(match[1]), unit) || null;
+  return null;
+}

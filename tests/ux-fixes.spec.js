@@ -13,8 +13,10 @@ test('feet typed into metre fields can be switched to feet, and the unit is reme
   await expect(page.getByLabel('Length (ft)', { exact: true })).toHaveValue('10');
   await expect(page.getByLabel('Wall height (ft)', { exact: true })).toHaveValue('8.9');
   await expect(page.getByText('Measurements have not been applied yet.')).toHaveCount(0);
-  await expect(page.locator('.canvas-foot')).toContainText('12 × 10 ft');
+  await expect(page.locator('.size-setup .dimension-width')).toHaveText('12 ft');
   await expect(page.locator('.room-area')).toContainText('120 sq ft');
+  await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
+  await expect(page.locator('.canvas-foot')).toContainText('12 × 10 ft');
   await page.getByRole('button', { name: 'Save space', exact: true }).click();
   expect((await savedRooms(page))[0]).toMatchObject({ width: 3.6576, depth: 3.048, height: 2.7 });
   await page.reload();
@@ -33,7 +35,7 @@ test('a second piece of furniture lands in an open spot', async ({ page }) => {
   await expect(page.getByText('Table added in an open spot.')).toBeVisible();
 });
 
-test('the floor plan starts collapsed on Furnish so the editor is on the first screen', async ({ page }) => {
+test('with a floor plan, Furnish & style opens with the 3D room on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#upload');
   const data = await page.evaluate(() => {
@@ -42,10 +44,8 @@ test('the floor plan starts collapsed on Furnish so the editor is on the first s
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await page.getByLabel('Choose a floor plan').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
-  await page.getByRole('button', { name: 'Continue to check walls' }).click();
   await expect(page.getByRole('img', { name: 'Uploaded floor plan: plan.png' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue to furnish' }).click();
-  await expect(page.getByRole('button', { name: 'Show reference' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   const top = await page.locator('.room-3d canvas').evaluate(element => element.getBoundingClientRect().top);
   expect(top).toBeLessThan(900);
 });
@@ -53,7 +53,9 @@ test('the floor plan starts collapsed on Furnish so the editor is on the first s
 test('saved spaces can be duplicated and deleted after confirming', async ({ page }) => {
   await page.goto('/#walls');
   await page.getByLabel('Space name').fill('Guest room');
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate Guest room' }).click();
   await expect(page.getByRole('heading', { name: 'Guest room (copy)' })).toBeVisible();
   expect(await savedRooms(page)).toHaveLength(2);

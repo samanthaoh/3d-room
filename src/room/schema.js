@@ -24,6 +24,9 @@ export const DEFAULT_WALL_HEIGHT = 2.7;
  * @property {string} floorColor Six-digit hex color.
  * @property {string} source Filename or 'Demo layout'; no file contents.
  * @property {string|null} [referenceImage] Compact PNG/JPEG data URL, stored locally.
+ * @property {{widthM: number, aspect: number, x: number, y: number}|null} [plan] Where the plan image sits on the floor once a wall has been measured (see plan.js).
+ * @property {number} [planOpacity] How strongly the plan shows on the floor, 0 (hidden) to 1.
+ * @property {{aspect: number, items: {a: number[], b: number[], t: number}[]}|null} [planWalls] Walls found on the plan, in image fractions (see plan.js).
  * @property {FurnitureItem[]} furniture
  * @property {string} [updatedAt] UTC ISO timestamp, set when saved.
  */
@@ -31,6 +34,9 @@ const inRange = (value, min, max) => typeof value === 'number' && Number.isFinit
 const identifier = value => typeof value === 'string' && value.trim().length > 0;
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export const normalizeRotation = degrees => ((degrees % 360) + 360) % 360;
+const isPoint = point => Array.isArray(point) && point.length === 2 && point.every(value => inRange(value, -0.5, 1.5));
+const isPlanWalls = walls => walls === null || (typeof walls === 'object' && inRange(walls.aspect, 0.01, 100) && Array.isArray(walls.items) && walls.items.length <= 500 && walls.items.every(item => item && isPoint(item.a) && isPoint(item.b) && inRange(item.t, 0.0001, 0.3)));
+const isPlanPlacement = plan => plan === null || (typeof plan === 'object' && inRange(plan.widthM, 0.1, 1000) && inRange(plan.aspect, 0.01, 100) && inRange(plan.x, -1000, 1000) && inRange(plan.y, -1000, 1000) && (plan.estimated === undefined || typeof plan.estimated === 'boolean'));
 
 export function isRoom(room) {
   if (!room || room.schemaVersion !== ROOM_SCHEMA_VERSION || !identifier(room.id) || typeof room.name !== 'string' || room.name.length > 80) return false;
@@ -38,6 +44,9 @@ export function isRoom(room) {
   if (!color(room.wallColor) || !color(room.floorColor) || typeof room.source !== 'string' || !Array.isArray(room.furniture)) return false;
   if (room.updatedAt !== undefined && (typeof room.updatedAt !== 'string' || !Number.isFinite(Date.parse(room.updatedAt)) || new Date(room.updatedAt).toISOString() !== room.updatedAt)) return false;
   if (room.referenceImage !== undefined && !isReferenceImage(room.referenceImage)) return false;
+  if (room.plan !== undefined && !isPlanPlacement(room.plan)) return false;
+  if (room.planOpacity !== undefined && !inRange(room.planOpacity, 0, 1)) return false;
+  if (room.planWalls !== undefined && !isPlanWalls(room.planWalls)) return false;
   const ids = new Set();
   return room.furniture.every(item => {
     if (!item || !identifier(item.id) || ids.has(item.id) || !getFurniture(item.type)) return false;
@@ -53,7 +62,7 @@ export function normalizeRoom(value) {
     ? { ...value, schemaVersion: ROOM_SCHEMA_VERSION, height: value.height ?? DEFAULT_WALL_HEIGHT }
     : { ...value };
   if (!isRoom(room)) return null;
-  return { ...room, furniture: room.furniture.map(item => ({ ...item })) };
+  return { ...room, ...(room.plan ? { plan: { ...room.plan } } : {}), ...(room.planWalls ? { planWalls: { aspect: room.planWalls.aspect, items: room.planWalls.items.map(item => ({ a: [...item.a], b: [...item.b], t: item.t })) } } : {}), furniture: room.furniture.map(item => ({ ...item })) };
 }
 
 export function createFurnitureItem(type) {

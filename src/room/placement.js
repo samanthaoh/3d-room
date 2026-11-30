@@ -1,6 +1,7 @@
 import { getFurniture } from './furniture.js';
 import { createFurnitureItem } from './schema.js';
 import { furnitureFootprint, overlaps } from './fit.js';
+import { wallFootprint, wallsInRoom } from './plan.js';
 
 // Leave a little walking room between a new piece and existing furniture.
 const CLEARANCE = 0.1;
@@ -14,7 +15,8 @@ export function canPlaceFurniture(room, type) {
 /** The open spot (unrotated, in metres) closest to the room's center, or null when none is left. */
 export function findOpenSpot(room, type) {
   const asset = getFurniture(type);
-  const existing = room.furniture.filter(item => getFurniture(item.type)).map(item => furnitureFootprint(room, item));
+  // Existing furniture and the plan's walls are both in the way.
+  const existing = [...room.furniture.filter(item => getFurniture(item.type)).map(item => furnitureFootprint(room, item)), ...wallsInRoom(room).map(wallFootprint)];
   const maxX = room.width - asset.width;
   const maxY = room.depth - asset.depth;
   const candidates = [{ x: maxX / 2, y: maxY / 2 }];

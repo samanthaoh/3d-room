@@ -16,8 +16,7 @@ test('home 3D room builds, turns, pauses and replays without changing the draft'
   await expect(hero(page)).toHaveAttribute('data-phase', 'building');
   await page.screenshot({ path: testInfo.outputPath('home-3d.png') });
   await page.locator('main').getByRole('button', { name: /Create a space/ }).click();
-  await page.getByRole('button', { name: 'Continue to check walls' }).click();
-  await page.getByRole('button', { name: 'Continue to furnish' }).click();
+  await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await expect(page.getByRole('heading', { name: 'In your room · 0' })).toBeVisible();
 });
 

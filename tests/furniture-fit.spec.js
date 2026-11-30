@@ -14,7 +14,8 @@ test('fit warnings update for overlaps, movement, rotation, deletion and reopeni
   await expect(feedback(page)).toContainText('No boundary or overlap issues found.');
   await page.getByRole('slider', { name: /Horizontal/ }).fill('100');
   await expect(feedback(page)).toContainText('Couch 2 extends beyond the room boundary.');
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   await page.reload();
   await page.getByRole('button', { name: 'Open My living room' }).click();
@@ -42,7 +43,8 @@ test('resizing the room warns about existing furniture and resolves when enlarge
   await page.goto('/#furnish');
   await page.locator('#furniture-catalog').getByRole('button', { name: /^Bookshelf/ }).click();
   await page.getByRole('button', { name: 'Add bookshelf to room' }).click();
-  await page.getByRole('link', { name: /Check walls/ }).click();
+  await page.getByRole('link', { name: /Your room/ }).click();
+  await page.getByRole('button', { name: 'Room size', exact: true }).click();
   await page.getByLabel('Width (m)', { exact: true }).fill('1');
   await page.getByLabel('Wall height (m)', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Apply dimensions' }).click();

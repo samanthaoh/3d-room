@@ -23,10 +23,11 @@ test('two saved layouts retain exact transforms, dimensions and colors after rel
   await arrange(page, 12.3, 24.6, 135);
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await arrange(page, 61.2, 70.4, 315);
-  await page.getByRole('link', { name: /Style/ }).click();
+  await page.getByRole('tab', { name: 'Colors' }).click();
   await page.getByLabel('Wall color').fill('#abcdef');
   await page.getByLabel('Floor color').fill('#123456');
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   const first = (await records(page))[0];
   expect(first).toMatchObject({ name: 'Studio', width: 6.25, depth: 4.5, height: 3, wallColor: '#abcdef', floorColor: '#123456' });
   expect(first.furniture.map(({ x, y, rotation }) => ({ x, y, rotation }))).toEqual([
@@ -37,7 +38,8 @@ test('two saved layouts retain exact transforms, dimensions and colors after rel
   await page.getByLabel('Space name').fill('Lounge');
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await arrange(page, 40, 50, 90);
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   const second = (await records(page))[0];
   await page.reload();
   await expect(page.locator('.project-card')).toHaveCount(2);
@@ -52,7 +54,8 @@ test('two saved layouts retain exact transforms, dimensions and colors after rel
   const piece = page.getByRole('button', { name: 'Select Couch', exact: true }).nth(1);
   expect(await piece.evaluate(el => ({ left: el.style.left, top: el.style.top, transform: el.style.transform }))).toEqual({ left: '61.2%', top: '70.4%', transform: 'rotate(315deg)' });
   await arrange(page, 55.5, 66.6, 225);
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   const updated = await records(page);
   expect(updated).toHaveLength(2);
   expect(updated.find(room => room.id === second.id)).toEqual(second);
@@ -85,13 +88,14 @@ test('failed save keeps the editor draft and previous saved layout, then allows 
     window.restoreStorage = Storage.prototype.setItem;
     Storage.prototype.setItem = function () { throw new DOMException('Storage full', 'QuotaExceededError'); };
   });
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
   await expect(page).toHaveURL(/#furnish$/);
   await expect(page.getByRole('status').filter({ hasText: 'Could not save.' })).toBeVisible();
   await expect(page.getByRole('slider', { name: /Horizontal/ })).toHaveValue('60');
   expect(await records(page)).toEqual(original);
   await page.evaluate(() => { Storage.prototype.setItem = window.restoreStorage; });
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   expect((await records(page))[0].furniture[0]).toMatchObject({ x: 60, y: 70, rotation: 180 });
 });
@@ -105,14 +109,15 @@ test('unreadable saved data shows an error instead of an empty library and is no
   await expect(page.getByRole('heading', { name: 'Make space for your first idea.' })).toHaveCount(0);
   await page.locator('header').getByRole('button', { name: /Create a space/ }).click();
   await page.getByRole('link', { name: /Furnish/ }).click();
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
   await expect(page).toHaveURL(/#furnish$/);
   expect(await page.evaluate(() => localStorage.getItem('3d-room.spaces'))).toBe('{broken');
 });
 
 test('opening a removed record reports the problem and stays in the library', async ({ page }) => {
   await page.goto('/#furnish');
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   await expect(page.getByRole('button', { name: 'Open My living room' })).toBeVisible();
   await page.evaluate(() => localStorage.removeItem('3d-room.spaces'));

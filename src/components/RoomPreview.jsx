@@ -3,6 +3,7 @@ import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
 import { getFurniture } from '../room/furniture.js';
 import { formatLength } from '../room/units.js';
 import FurnitureTopView from './FurnitureTopView';
+import { openingsInRoom, planLayout, planOpacity, showsPlan, wallFootprint, wallsInRoom } from '../room/plan.js';
 import { carriesFurniture, draggedFurniture } from './furnitureDrag';
 import { useUnits } from './Units';
 export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture }) {
@@ -40,9 +41,14 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
     drag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
-  return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview`} role={onSelect ? "group" : "img"} {...dropProps}>
+  const plan = showsPlan(room) ? planLayout(room) : null;
+  const walls = wallsInRoom(room);
+  const windows = walls.length ? openingsInRoom(room).filter(opening => opening.kind === 'window') : [];
+  return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview${plan ? ', drawn over your floor plan' : ''}`} role={onSelect ? "group" : "img"} {...dropProps}>
     <div ref={scene} className="room-scene" style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
       <div className="wall wall-back"/><div className="wall wall-side"/><div className="room-floor"/>
+      {plan && <div className="floor-plan" aria-hidden="true"><img src={room.referenceImage} alt="" draggable="false" className={plan.fit === 'contain' ? 'is-fitted' : ''} style={{ left: `${plan.left}%`, top: `${plan.top}%`, width: `${plan.width}%`, height: `${plan.height}%`, opacity: planOpacity(room) }}/></div>}
+      {walls.length > 0 && <svg className="plan-walls" viewBox={`0 0 ${room.width} ${room.depth}`} preserveAspectRatio="none" aria-hidden="true">{walls.map((wall, index) => <polygon key={index} points={wallFootprint(wall).map(({ x, y }) => `${x},${y}`).join(' ')}/>)}{windows.map((window, index) => <g key={`window-${index}`} className="plan-window"><polygon points={wallFootprint(window).map(({ x, y }) => `${x},${y}`).join(' ')}/><line x1={window.a[0]} y1={window.a[1]} x2={window.b[0]} y2={window.b[1]}/></g>)}</svg>}
       <div className="window"><i/><i/></div>
       {room.furniture.map((item) => { const asset = getFurniture(item.type); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><FurnitureTopView type={item.type}/><small>{asset.name}</small></div> : null; })}
       <span className="dimension dimension-width">{formatLength(room.width, unit)}</span><span className="dimension dimension-depth">{formatLength(room.depth, unit)}</span>

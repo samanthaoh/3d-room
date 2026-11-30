@@ -15,7 +15,8 @@ async function centerPoint(page) {
   await canvas(page).scrollIntoViewIfNeeded();
   const rect = await canvas(page).boundingBox();
   const camera = new PerspectiveCamera(45, rect.width / rect.height, 0.1, 300);
-  const distance = 5 * Math.max(1.5, 1 / camera.aspect);
+  // Mirrors the reset view in Room3D.jsx.
+  const distance = 5 * Math.max(1.05, 0.8 / camera.aspect);
   camera.position.set(distance, distance * 0.8, distance);
   camera.lookAt(0, 0.9, 0);
   camera.updateMatrixWorld();

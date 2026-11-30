@@ -4,7 +4,7 @@ Group Members: Savannah Lee, Samantha Oh, Nitya Shankar, and Jayden Salman
 
 ## About
 
-3d-room helps people plan and style room layouts. The initial app follows the design reference preserved in `.agents/skills/room-design-flow/SKILL.md`: **Upload → Check walls → Furnish → Style → Share**, with a home page and saved-spaces library.
+3d-room helps people plan and style room layouts. The app has three steps: **Your room → Furnish & style → Save & share**, with a home page and saved-spaces library. Links to the earlier `#walls` and `#style` steps open the matching new step. The original design reference is preserved in `.agents/skills/room-design-flow/SKILL.md`.
 
 ## Getting started
 
@@ -40,7 +40,7 @@ The initial stack is React and Vite, with plain CSS and JavaScript. Use two-spac
 
 Navigation supports browser Back/Forward and direct hash URLs. Room changes remain in memory across journey steps. Save space persists a room in localStorage; reopen it through My spaces after reloading. Starting a new space resets the active draft; unsaved drafts do not survive reloads. There are no accounts or cloud storage.
 
-Floor-plan files are validated for JPG/PNG/PDF and a 10 MB limit. JPG/PNG uploads produce a compact image reference visible throughout the editor and included in local saves and JSON exports. Images are resized to at most 1600 pixels on their longest edge. PDFs retain only the filename; export a PDF page as an image for a visible reference. Files are not sent to a server or reconstructed automatically. Phone scanning and AI reconstruction are explicitly placeholders. The layout is an editable sample rectangle; door, window, and individual wall editing are future work.
+Floor plans can be JPG, PNG or PDF, up to 10 MB. PDFs are turned into an image of their first page with pdf.js (loaded only when a PDF is uploaded). Images are resized to at most 1600 pixels on their longest edge and kept as a compact copy in local saves and JSON exports. Files are not sent to a server. Sizes are not read from the plan automatically: you measure one wall instead (see Floor plans in 2D and 3D). The room's floor is a rectangle; walls found on the plan are built inside it, with doorways as gaps. Doors and windows are not modeled as objects.
 
 Users can set dimensions, add furniture, adjust positions with sliders, rotate/remove pieces, and change wall/floor colors. The editor pairs a CSS top-down view with a Three.js room containing a floor and four 2.7 m walls. Interior-facing walls reveal the room when viewed from outside. Drag to orbit, scroll to zoom, and right-drag to pan; touch supports one-finger orbit and two-finger zoom/pan. Zoom buttons and Reset view are also available. Furniture uses seven reusable procedural models with fixed dimensions in metres: bed, couch, table, chair, dresser, bookshelf, and potted plant. They follow modern Scandinavian furniture (light oak, tapered legs, upholstered cushions) with real-world proportions, wood grain and fabric texture drawn in code, and soft shadows in 3D. The 2D plan, the catalog and the home page show matching top-down drawings (`src/components/FurnitureTopView.jsx`). Home and library retain lightweight illustrative previews. Basic fit warnings flag overlapping footprints and furniture extending beyond room boundaries; placement remains unrestricted. Share offers a working JSON download; public sharing and image export are not implemented. Google Fonts are optional remote styles with local font fallbacks.
 
@@ -50,7 +50,7 @@ Users can set dimensions, add furniture, adjust positions with sliders, rotate/r
 
 Manual visual and interaction checks:
 
-1. Open Home, then Create a space; try both upload and phone-scan tabs.
+1. Open Home, then Create a space; try both the Floor plan and Room size tabs.
 2. Attach a supported file, check invalid-file feedback, and continue with the labeled sample.
 3. Move through all five steps, change dimensions, add/move/rotate/remove furniture, and apply colors. Revisit earlier steps and verify edits remain.
 4. Switch between 2D and room views in Furnish. Orbit, zoom, pan, and reset the 3D camera. Confirm walls, floor colors, and furniture match your edits. Resize the window and check mobile touch controls and keyboard-accessible camera buttons.
@@ -87,15 +87,15 @@ In 3D, dragging furniture pauses orbit controls. Drag empty space to orbit, or c
 
 Manual checks: drag and rotate each furniture type in both views; release outside the canvas; test Shift snapping in both directions; verify camera controls resume after release. Switch views and save/reopen to confirm transforms match. Test using mouse and trackpad. Automated tests cover coordinate bounds, rotation normalization/snapping, and save/reopen transforms; browser gestures require manual verification.
 
-## Upload references
+## Floor plans in 2D and 3D
 
-Upload a JPG or PNG, then continue to Check walls: the image appears above the workspace with Show/Hide controls. On Furnish, Style, and Share it starts collapsed so the editor stays on the first screen; Show reference opens it, and that choice carries across those steps for the visit. Save and reopen a space to retain the reference. Return to Upload to replace or remove it. Existing rooms without images still load normally. Browser storage limits can prevent saving multiple large references; the save error retains the active room and JSON download remains available.
+On **Your room**, upload a plan and the app finds its walls (`src/room/wallDetect.js`): long, thick, dark, straight lines across or down the page, with breaks kept as doorways. Text, thin lines (dimensions, door arcs, window marks) and filled areas are ignored, and CAD walls drawn as two thin lines are joined. It runs in the browser and is tuned for clean listing and CAD plans; diagonal and curved walls aren't found. Two clues then give a first estimate of the plan's true size, marked *estimated*: doorway gaps in inside walls (taken as 0.75 m, about 30 in; gaps in outside walls are skipped because they are usually windows) and the thickness of the thinnest inside walls (taken as 0.11 m, about 4.5 in). On a real one-bedroom listing plan the estimate was within about 7% of the printed sizes. To make it exact, a guided panel beside the plan walks through **Measure one room** in three numbered steps, with a prompt above the plan saying what to click next: pick a room (its size printed on the plan, or measured at home with a tape measure), click the walls at both ends of its longer side, then type that length (`8' 10"`, `8 ft 10 in`, `106"`, `2.7 m` or `270 cm`; a bare number uses the chosen unit) and select **Set scale**. Clicks snap to the inside faces of the walls, including across a window or doorway gap. Before Set scale, the panel shows the size this gives the whole home and warns when the line spans the whole home or the home comes out the size of one room. **Check your home's size** then shows the result with a short checklist (outline on the outside walls, walls match, area close to the listing) and **Looks right, continue**. Typing feet and inches switches the app to feet. Until a size is confirmed, Furnish & style shows a banner with a link back; a plan with no estimate and no confirmed size is squeezed into the room size, so the banner says it isn't to scale. The outline starts on the outer faces of the walls found (drag its corners or use the arrow keys to adjust), and the room's width and length follow it. **Edit walls** lets you select a wall and drag its ends or delete it, draw a missing wall (snapped straight when it's nearly level), or find the walls again. Wall height has its own field. On **Furnish & style** those walls are built at their real position and thickness, in 3D and as solid walls in 2D, and furniture that runs into one is flagged (new pieces avoid them). Breaks between pieces of the same wall are openings: in outside walls, breaks at least 1.1 m wide become windows (a 0.9 m sill, glass and a frame, with wall above 2.1 m, drawn in 2D with the usual light-blue window symbol); other breaks are doorways with wall above 2.1 m; breaks wider than 3.2 m stay fully open. In 3D, walls between the camera and the room drop to a low ledge as you orbit. The plan picture stays under the walls as a faint guide, blended into the floor color. The **Plan** tab shows or hides it, sets its strength, and links back to adjust the outline. Plans that were never measured are fitted inside the room, keeping their shape. Saved rooms keep the plan's placement (`plan`), strength (`planOpacity`) and walls (`planWalls`). Browser storage limits can prevent saving multiple large plans; the save error retains the active room and JSON download remains available.
 
-Manual checks: upload portrait and landscape images; navigate every editor step; hide/show the reference; save/reload/reopen; replace and remove the image. Test an unreadable image, a file over 10 MB, and a PDF. Select two images quickly to verify the newest selection wins. Image decoding and browser rendering still need manual verification.
+Manual checks: upload portrait and landscape images and a PDF; measure a wall in feet and in metres; drag each corner and the whole outline; continue and compare the plan in 2D and 3D; hide, fade and show it; save, reload and reopen; replace and remove the plan. Test an unreadable image, an unreadable PDF and a file over 10 MB. Select two files quickly to verify the newest selection wins.
 
 ## Room dimensions
 
-Check walls offers Compact room (3 × 3 m), Bedroom (4 × 3.5 m), Living room (5 × 4 m), and Open space (7 × 5 m) presets. Presets apply immediately. Custom width, length, and wall height accept decimal metres from 1–30, or feet from 3.3–98.4 after switching Metres/Feet. The unit choice is remembered in the browser; rooms are always saved in metres. Apply dimensions validates all fields before updating the room. When a metre entry has a side of 10 m or more, or walls 5 m or taller, the app offers to re-read the numbers as feet. Length maps to the existing `depth` field in saved data. Both 2D and 3D are available during layout review. Resizing updates floor area, wall/floor geometry, and camera framing, while preserving furniture sizes, relative anchors, and colors.
+The Room size tab on Your room offers Compact room (3 × 3 m), Bedroom (4 × 3.5 m), Living room (5 × 4 m), and Open space (7 × 5 m) presets. Presets apply immediately. Custom width, length, and wall height accept decimal metres from 1–30, or feet from 3.3–98.4 after switching Metres/Feet; feet and inches like `12' 6"` work too. **How to measure your room** shows where to measure width, length and wall height. The unit choice is remembered in the browser; rooms are always saved in metres. Apply dimensions validates all fields before updating the room. When a metre entry has a side of 10 m or more, or walls 5 m or taller, the app offers to re-read the numbers as feet. Length maps to the existing `depth` field in saved data. Resizing updates floor area, wall/floor geometry, and camera framing, while preserving furniture sizes, relative anchors, and colors.
 
 Manual checks: apply each preset; enter decimal dimensions; clear a field and enter out-of-range values to check errors; switch between 2D/3D; inspect floor/wall proportions and camera framing; save and reopen. Unapplied custom entries leave the room at its last applied dimensions. Check furniture placement after shrinking a furnished room.
 
@@ -111,7 +111,7 @@ Manual verification: create two rooms with different dimensions and furniture ar
 
 ## Editor actions
 
-The editor header provides Back to My spaces, Save space, and Save & return to library. Save & return navigates only after a successful write. Back returns without saving. Save feedback appears above the workspace.
+The Furnish & style header has a single Save space button, and Save & share has Save to my spaces. Saving shows feedback above the workspace; a failed save keeps your edits and stays on the page. Use My spaces in the main navigation to leave.
 
 In Furnish, Add object focuses the furniture catalog. The selected-object toolbar shows the current piece and angle, with Rotate left/right (45°) and Delete object actions; these are disabled until an object is selected. The sidebar also offers a continuous rotation slider and explicit delete button. Undo delete restores the most recently deleted item and its position during the current editor visit. Desktop layouts keep the workspace visible while scrolling through controls.
 
@@ -119,7 +119,7 @@ Manual checks: add a piece using the shortcut, select it in the room, rotate in 
 
 ## Upload verification
 
-The picker and drag-and-drop accept one JPG, PNG, or PDF up to and including 10 MB. Empty, unsupported, oversized, and unreadable images show an error while keeping the last successful attachment. Images can be removed and selected again. PDF attachments retain only their filename and can be removed; PDF rendering and content validation are not implemented.
+The picker accepts one JPG, PNG, or PDF up to and including 10 MB, and a file can also be dropped anywhere on the Your room panel. Empty, unsupported, oversized, and unreadable files (including PDFs pdf.js can't read) show an error while keeping the last successful plan. Plans can be removed or replaced.
 
 Run the browser regression suite after installing dependencies:
 
@@ -128,7 +128,7 @@ npx playwright install chromium  # Once per machine
 npm run test:e2e                # Starts its own Vite server on port 4175
 ```
 
-`tests/upload.spec.js` verifies real PNG/JPEG previews, same-file reselection, editor continuity, PDF replacement/removal, drag-and-drop, error recovery, and competing selections. `npm test` also checks the exact size boundary and empty-file rejection.
+`tests/upload.spec.js` verifies real PNG/JPEG previews, same-file reselection, editor continuity with the plan on the floor, PDF conversion and removal, drag-and-drop, error recovery, and competing selections. `tests/project-flow.spec.js` also measures a wall, drags the outline, and checks the plan's placement on the floor. `npm test` checks the scale and outline math (`src/room/plan.test.js`), the exact size boundary and empty-file rejection.
 
 Manual checks: select and drop a floor plan; confirm its preview and filename, hide/show/remove the image, then select it again. Try TXT/SVG, an empty image, a corrupt image, and a file over 10 MB; verify the error and that the previous preview remains. Cancel the picker and confirm the attachment remains. Drop two files and verify the single-file error. Use Tab to focus the picker and Enter to open it; repeat at a mobile viewport.
 
@@ -146,9 +146,9 @@ Saving is explicit and browser-local. Use the same browser profile and site addr
 
 ## Complete project journey
 
-Start with **Create a space** on Home, upload an image reference, then use the Continue buttons through **Check walls → Furnish → Style → Share**. Apply room measurements, arrange furniture, and choose colors. On Share, use **Save to my spaces**, then **View saved spaces**; after reloading, Open restores the project in Furnish with its reference and arrangement. JSON download exports the same project. The step links and browser Back/Forward retain the current draft during the session.
+Start with **Create a space** on Home. On **Your room**, upload a plan and measure it, or enter a size on the Room size tab. Continue to **Furnish & style** to arrange furniture (Furniture tab) and choose colors (Colors tab), then continue to **Save & share**. Use **Save to my spaces**, then **View saved spaces**; after reloading, Open restores the project in Furnish & style with its plan and arrangement. JSON download exports the same project. The step links and browser Back/Forward retain the current draft during the session.
 
-`npm run test:e2e -- tests/project-flow.spec.js` exercises this entire journey at desktop (1440 px) and mobile (390 px) widths. It verifies the current-step indicator, uploaded reference across screens and reloads, exact furniture transforms, dimensions/colors, JSON export, and starting a clean project without changing the saved one. A separate regression checks that starting a new project during image preparation cancels the old upload's result.
+`npm run test:e2e -- tests/project-flow.spec.js` exercises this entire journey at desktop (1440 px) and mobile (390 px) widths. It verifies the current-step indicator, the plan on the floor across screens and reloads, exact furniture transforms, dimensions/colors, JSON export, and starting a clean project without changing the saved one. A separate regression checks that starting a new project during image preparation cancels the old upload's result.
 
 
 ## Furniture fit warnings
@@ -174,7 +174,7 @@ Suggested final demo:
 1. Open the sample from Home. Orbit the room and zoom in once; switch to 2D to show the two furniture groups.
 2. Select Chair 2 (the reading chair), move it slightly or adjust its rotation, then show the same change in 3D.
 3. Move a piece past a wall to demonstrate fit warnings, then restore it or reopen the sample for a clean take.
-4. Visit Style, adjust a finish, then continue to Share. Save and download the JSON.
+4. Open the Colors tab, adjust a finish, then continue to Save & share. Save and download the JSON.
 5. Open My spaces, reload, and reopen the saved sample to demonstrate persistence.
 
 Run `npm run test:e2e -- tests/sample-room.spec.js` to verify the complete sample and capture 2D/3D screenshots under `test-results/`. Unit tests check validity, all eight pieces, fit, fresh IDs, and exact save/reopen transforms. To reset for another take, return Home and open the sample again; save with a distinct name if retaining multiple takes.
@@ -186,3 +186,5 @@ The home page follows one idea per section: the hero, **Three steps. That's it.*
 The hero's 3D scene (`src/components/HeroRoom3D.jsx`) builds the Sage & Oak sample in plain Three.js: the room outline draws itself on the floor, the walls rise, then each piece of furniture rises out of the floor (pieces below the floor are clipped). After about five seconds the room turns slowly and visitors can drag to look around. Walls between the camera and the room drop to a low ledge so the inside stays visible, and two chips show the room's size in the chosen unit. Pause animation and Replay animation control playback; the loop only runs while the hero is on screen. Reduced-motion visitors see the finished room without motion controls, and browsers without WebGL see a still 2D preview. The scene uses its own copy of the sample and never changes the current project. Sections below the hero fade in once as they scroll into view, except with reduced motion.
 
 Verify with `npm run test:e2e -- tests/home-demo.spec.js`.
+
+Running the browser tests on a machine with limited graphics: each test opens 3D views, so many parallel workers can stall the browser. If tests fail while creating a browser context, run `npm run test:e2e -- --workers=2`.

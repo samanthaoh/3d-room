@@ -17,7 +17,8 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-3d.png') });
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-2d.png') });
-  await page.getByRole('button', { name: 'Save & return to library' }).click();
+  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   const saved = (await savedRooms(page))[0];
   expect(transforms(saved.furniture)).toEqual(transforms(sample.furniture));

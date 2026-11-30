@@ -43,3 +43,16 @@ test('resizing checks existing furniture including ceiling height without changi
   assert.deepEqual(checkFurnitureFit(smaller), [{ type: 'boundary', itemIds: ['a'] }, { type: 'height', itemIds: ['a'] }]);
   assert.equal(JSON.stringify(smaller), snapshot);
 });
+
+test('furniture that runs into one of the plan walls is flagged, and new pieces avoid those walls', async () => {
+  const { createRoom } = await import('./model.js');
+  const { placeFurniture } = await import('./placement.js');
+  // A 6 x 5 m room whose plan has an inside wall straight down the middle (x = 3 m).
+  const room = { ...createRoom(), width: 6, depth: 5, referenceImage: 'data:image/png;base64,AAAA', plan: { widthM: 6, aspect: 5 / 6, x: 0, y: 0 }, planWalls: { aspect: 5 / 6, items: [{ a: [0.5, 0], b: [0.5, 1], t: 0.02 }] } };
+  const across = { id: 'sofa-1', type: 'sofa', x: 40, y: 40, rotation: 0 };
+  assert.deepEqual(checkFurnitureFit({ ...room, furniture: [across] }), [{ type: 'wall', itemIds: ['sofa-1'] }]);
+  const beside = { ...across, x: 10 };
+  assert.deepEqual(checkFurnitureFit({ ...room, furniture: [beside] }), []);
+  const placed = placeFurniture(room, 'sofa');
+  assert.deepEqual(checkFurnitureFit({ ...room, furniture: [placed] }), []);
+});

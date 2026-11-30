@@ -1,6 +1,8 @@
 import { ROOM_SCHEMA_VERSION, DEFAULT_WALL_HEIGHT, normalizeRoom } from './schema.js';
-export const steps = ['Upload', 'Check walls', 'Furnish', 'Style', 'Share'];
-export const routes = ['upload', 'walls', 'furnish', 'style', 'share'];
+export const steps = ['Your room', 'Furnish & style', 'Save & share'];
+export const routes = ['upload', 'furnish', 'share'];
+// Links from the earlier five-step flow still open the matching step.
+export const routeAliases = { walls: 'upload', style: 'furnish' };
 export const createRoom = () => ({ schemaVersion: ROOM_SCHEMA_VERSION, height: DEFAULT_WALL_HEIGHT, id: crypto.randomUUID(), name: 'My living room', width: 5, depth: 4, wallColor: '#e5e9dc', floorColor: '#d4b48c', furniture: [], source: 'Demo layout' });
 export function validateUpload(file) {
   if (!file) return 'Choose a floor plan first.';
