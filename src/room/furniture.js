@@ -21,3 +21,12 @@ export function furnitureLabels(furniture) {
     return [item.id, `${getFurniture(item.type)?.name ?? 'Item'} ${count}`];
   }));
 }
+
+export const dimensionKeys = ['width', 'depth', 'height'];
+export const validFurnitureDimension = value => typeof value === 'number' && Number.isFinite(value) && value >= 0.05 && value <= 30;
+// Instance dimensions override catalog defaults; older saves need no migration.
+export function furnitureAsset(item) {
+  const asset = getFurniture(item.type);
+  if (!asset) return undefined;
+  return { ...asset, ...Object.fromEntries(dimensionKeys.map(key => [key, item[key] ?? asset[key]])) };
+}

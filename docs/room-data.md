@@ -28,6 +28,7 @@ Use this structure for editor state, browser saves, and JSON exports. Runtime va
 | `id` | Nonempty stable project ID, generated with `crypto.randomUUID()` for new rooms. |
 | `name` | Display name, up to 80 characters. Empty names display as Untitled space. |
 | `width`, `depth`, `height` | Finite numbers in metres, each from 1 through 30. Default height is 2.7. Feet are a display and input option only; they are converted to metres before saving. |
+| `outline` | Optional array of 3–24 `[x, y]` boundary corners as fractions of overall width/depth (0–1). Absence means rectangle. Must span both bounds, have positive absolute area, and contain no repeated corners or intersecting/overlapping edges. Either winding is accepted. Concave and angled outlines are supported; holes are not. |
 | `wallColor`, `floorColor` | Six-digit `#RRGGBB` strings. |
 | `source` | Filename or `Demo layout`; no binary upload data. |
 | `referenceImage` | Optional compact PNG/JPEG base64 data URL (up to 1,500,000 characters), or `null`. Included in browser saves and JSON exports; absence is valid for older rooms. |
@@ -43,7 +44,7 @@ Each furniture instance has a nonempty unique `id` within its room, a catalog `t
 
 To preserve existing projects, `x` and `y` are **percentages of the floor plan**, not metres. The origin is the upper-left floor corner. X increases right; Y increases down the plan (toward the front of the 3D room). They locate the upper-left corner of the **unrotated** furniture footprint. Rotation is clockwise in degrees around its center. Positive 90° turns a chair facing the top of the plan to face right.
 
-Furniture width/depth/height come from `src/room/furniture.js` in metres. Do not duplicate them in saved instances. Changing room dimensions preserves percentage anchors and fixed furniture sizes. Moving or rotating does not enforce containment or prevent collisions; even valid data may extend beyond a wall. The editor sliders expose the full 0–100% position range. New pieces go in the open spot nearest the center (the center itself when no spot is open) and must fit the unrotated room dimensions; subsequent movement and rotation do not enforce containment.
+Furniture defaults come from `src/room/furniture.js` in metres. Instances may override `width`, `depth`, and `height` independently with finite numbers from 0.05 to 30 m. Missing fields fall back to catalog values, preserving legacy saves. Use `furnitureAsset(item)` for effective dimensions in rendering, transforms, placement, and fit checks. Changing room dimensions preserves percentage anchors and fixed furniture sizes. Moving or rotating does not enforce containment or prevent collisions; even valid data may extend beyond a wall. The editor sliders expose the full 0–100% position range. New pieces search for an open spot nearest the center on a 0.1 m grid within the actual outline. When occupied, placement falls back to a spot within the outline ignoring other furniture (the center for legacy rectangles). Catalog availability checks unrotated placement and ceiling height; subsequent movement and rotation do not enforce containment.
 
 Three.js uses a centered floor origin, X right, Y up, and Z toward the front. Use `furnitureTransform(room, item)` instead of implementing another conversion:
 
@@ -67,3 +68,11 @@ Use `createRoom()` and `createFurnitureItem(type)` for new objects, `normalizeRo
 The UI calls `depth` **Length**. Presets and custom entries use `parseDimensions` in `src/room/dimensions.js`; only a complete valid dimension set is applied. Preset names are not stored: dimensions are authoritative. No schema change is needed for presets. On resize, furniture dimensions remain fixed and percentage anchors remain unchanged.
 
 `loadSpace(storage, id)` reads the latest record and returns a validated independent room snapshot for editing. Saving reads the stored array strictly before writing; malformed or inaccessible storage causes an error. Unsupported records are preserved when saving another room. Library refreshes do not replace the active draft. Selection and camera state remain transient.
+
+## Room outlines
+
+`src/room/outline.js` is the shared source for boundary validation, polygon area, and containment. Outline fractions scale with overall width/depth; furniture retains its existing coordinate convention relative to those bounds. Wall lengths derive from successive corners, including the last-to-first segment. The floor is triangulated in 3D and drawn as an SVG polygon in 2D. Furniture containment checks entire edges as well as corners so pieces spanning a concave notch trigger a boundary warning. Outline is an optional extension of version 1; legacy records remain valid without migration.
+
+## Object dimension controls
+
+New-object configuration and selected-object editing validate all three dimensions before applying. UI units never change stored metres. Custom dimension fields are persisted directly on each furniture instance and are retained by duplication, undo, save/load, and JSON export. Resizing preserves percentage position anchors and rotation, so its center changes with the footprint size. Procedural 3D models scale relative to catalog dimensions and continue to rest on the floor. Catalog definitions remain unchanged.

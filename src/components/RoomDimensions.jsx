@@ -1,3 +1,5 @@
+import RoomOutline from './RoomOutline';
+import { floorArea } from '../room/outline.js';
 import { useState } from 'react';
 import { parseDimensions, roomPresets } from '../room/dimensions.js';
 import { formatArea, formatNumber, formatSize, limitsIn, looksLikeFeet, toMetres, UNITS } from '../room/units.js';
@@ -89,17 +91,18 @@ export default function RoomDimensions({ room, update }) {
         </div>
       </div>
       <MeasureHelp unit={unit}/>
-      <p className="dimension-hint" id="dimension-hint">{unit === 'imperial' ? `Type feet, like 12.5, or feet and inches, like 12' 6".` : 'Type metres, like 3.8.'} From {min} to {max} {UNITS[unit].long}.</p>
+      <p className="dimension-hint" id="dimension-hint">{unit === 'imperial' ? `Type feet, like 12.5, or feet and inches, like 12' 6".` : 'Type metres, like 3.8.'} From {min} to {max} {UNITS[unit].long}. For L or U shapes, width and length are the overall size.</p>
       {[['width', 'Width'], ['depth', 'Length'], ['height', 'Wall height']].map(([key, label]) => <label key={key} htmlFor={`room-${key}`}>{label} ({UNITS[unit].short})<input id={`room-${key}`} type="text" inputMode={unit === 'imperial' ? 'text' : 'decimal'} autoComplete="off" value={draft[key]} aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `error-${key}` : 'dimension-hint'} onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setErrors({ ...errors, [key]: undefined }); setMessage(''); setFeetCheck(null); }}/>{errors[key] && <span id={`error-${key}`} className="error">{errors[key]}</span>}</label>)}
       <button type="submit">Apply dimensions</button>
       {dirty && <small className="dimension-pending">Measurements have not been applied yet.</small>}
       <p role="status" className="dimension-message">{message}</p>
       {feetCheck && <div className="unit-check" role="status">
-        <p>That's a very large room: {formatSize(feetCheck.width, feetCheck.depth, 'metric')}, or {formatArea(feetCheck.width * feetCheck.depth, 'metric')}. Did you measure in feet?</p>
+        <p>That's a very large room: {formatSize(feetCheck.width, feetCheck.depth, 'metric')}, or {formatArea(floorArea({ ...room, ...feetCheck }), 'metric')}. Did you measure in feet?</p>
         <button type="button" className="secondary" onClick={reinterpretAsFeet}>Use {formatNumber(feetCheck.width, 'metric')} × {formatNumber(feetCheck.depth, 'metric')} ft instead</button>
       </div>}
     </form>
-    <div className="room-area"><span>Floor area</span><strong>{formatArea(room.width * room.depth, unit, 2)}</strong></div>
+    <RoomOutline key={`${room.id}/${room.width}/${room.depth}`} room={room} update={update}/>
+    <div className="room-area"><span>Floor area</span><strong>{formatArea(floorArea(room), unit, 2)}</strong></div>
     <p className="notice">Have a floor plan? Choose <b>Floor plan</b> above. You measure one room and the whole home is sized for you. Furniture keeps its size when you resize the room, so check the layout afterward.</p>
   </>;
 }

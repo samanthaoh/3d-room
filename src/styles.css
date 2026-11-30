@@ -77,9 +77,46 @@
 @media(max-width:900px){.hero{grid-template-columns:1fr;gap:40px;padding:48px 0 72px}.hero-3d{height:380px;border-radius:48px 12px 12px 12px}.steps-grid,.feature-tiles{grid-template-columns:1fr}.landing-section{gap:40px;padding:80px 0}.landing-statement{padding:96px 0}.faq{padding:80px 0}}
 @media(max-width:650px){.hero h1{font-size:44px}.hero-lede{font-size:17px}.step-card,.feature-tile{padding:26px}.feature-tile h3{font-size:24px}.hero-3d-controls{right:12px;bottom:12px}.hero-3d-controls button{padding:0 12px;font-size:12px}}
 
+.room-scene.has-outline{background:transparent;box-shadow:none}
+.outline-floor{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.outline-floor text{font-size:3px;fill:#26332d;paint-order:stroke;stroke:#fff;stroke-width:.8px}
+.outline-controls{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.outline-controls summary{cursor:pointer;font-size:13px;font-weight:600}
+.outline-corner{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:6px;margin:12px 0;padding:10px;min-width:0}
+.outline-corner legend{font-size:12px}
+.outline-corner input{min-width:0}
+.outline-corner button{padding:6px}
+
+.outline-lengths{list-style:none;padding:0;font-size:12px;display:grid;gap:10px}
+.outline-lengths li{display:flex;justify-content:space-between;gap:8px}
+
+.catalog-search{margin-top:4px}
+.object-to-add{border:1px solid var(--line);background:#f8faf5;border-radius:9px;padding:14px;display:grid;gap:16px}
+.object-summary{display:flex;gap:12px;align-items:center}
+.object-summary>span{width:42px;height:42px;background:#e8eede;border-radius:8px;display:grid;place-items:center;font-size:26px;color:#58714c}
+.object-summary strong,.object-summary small{display:block}
+.object-summary small{margin-top:4px;font-size:12px;color:#66705e}
+.object-dimensions{display:grid;gap:12px;min-width:0}
+.object-size-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.object-size-fields input{min-width:0;padding:9px 7px}
+.object-size-fields input[aria-invalid=true]{border-color:#a13a31}
+.object-dimensions .default-size{justify-self:start;padding:0;font-size:12px}
+.object-fit{margin:0;padding:10px;border-radius:6px;background:#fff3df;color:#765b2d;font-size:12px!important}
+.object-fit.fits{background:#eaf1e2;color:#456139}
+.placement-feedback:empty{display:none}
+.placement-feedback .placement-status:empty{display:none}
+.placed-items button>span:first-child{text-align:left;min-width:0}
+.placed-items small{display:block;font-size:11px;font-weight:400;line-height:1.5;margin-top:4px}
+.selected-controls .object-dimensions{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.catalog-empty p{margin:0}
+
+.catalog button{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:8px;row-gap:5px;align-items:center;padding:11px 9px}
+.catalog button>span{grid-row:1/3;font-size:22px}
+.catalog button small{grid-column:2;font-size:11px;font-weight:400}
+.catalog button strong{overflow-wrap:anywhere}
 /* Furniture drawn from above in the 2D plan, catalog and home page. */
 .furniture svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 2px 1.5px rgba(50,55,40,.28))}
-.catalog-icon{display:grid;place-items:center;width:52px;height:34px}.catalog-icon svg{width:100%;height:100%}
+.catalog-icon{display:grid;place-items:center;width:44px;height:34px}.catalog-icon svg{width:100%;height:100%}
 .swatch{display:grid;place-items:center;width:44px;height:28px;border-radius:0}.swatch svg{width:100%;height:100%}
 /* Dragging furniture from the catalog onto the room */
 .catalog button[draggable=true]{cursor:grab}.catalog button[draggable=true]:active{cursor:grabbing}

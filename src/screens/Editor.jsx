@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { floorArea } from '../room/outline.js';
 import { furnitureLabels, getFurniture } from '../room/furniture.js';
 import { formatArea, formatLength, formatSize } from '../room/units.js';
 import { canPlaceFurniture, placeFurnitureAt } from '../room/placement.js';
@@ -75,7 +76,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
     requestAnimationFrame(() => {
       const catalog = document.getElementById('furniture-catalog');
       catalog?.scrollIntoView({ behavior: 'auto', block: 'center' });
-      catalog?.querySelector('button')?.focus({ preventScroll: true });
+      document.getElementById('furniture-search')?.focus({ preventScroll: true });
     });
   }
   // Tabs follow the usual keyboard pattern: arrow keys, Home and End move between them.
@@ -115,6 +116,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
         {furnishing && <div className="selection-toolbar">
           <div className="selection-summary"><span className="eyebrow">SELECTED OBJECT</span><strong>{selected ? `${furnitureLabels(room.furniture).get(selected.id)} · ${Math.round(selected.rotation)}°` : 'Choose an object in your room'}</strong></div>
           <div className="selection-actions">
+            <button className="secondary" disabled={!selected} onClick={() => { const controls = document.getElementById('selected-object-controls'); controls?.scrollIntoView({ block: 'center' }); controls?.querySelector('input')?.focus({ preventScroll: true }); }}>Edit size</button>
             <button className="secondary" disabled={!selected} aria-label="Rotate selected object left 45 degrees" onClick={() => rotateSelected(-45)}>↶ Rotate left</button>
             <button className="secondary" disabled={!selected} aria-label="Rotate selected object right 45 degrees" onClick={() => rotateSelected(45)}>↷ Rotate right</button>
             <button className="danger-button" disabled={!selected} onClick={deleteSelected}>Delete object</button>
@@ -128,7 +130,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
         {flat
           ? <RoomPreview room={room} flat selectedId={selectedId} tool={tool} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
           : <Room3D room={room} selectedId={selectedId} tool={tool} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>}
-        <div className="canvas-foot"><span>↔ {formatSize(room.width, room.depth, unit)} · {formatLength(room.height, unit)} high</span><span>{formatArea(room.width * room.depth, unit)}</span></div>
+        <div className="canvas-foot"><span>↔ {formatSize(room.width, room.depth, unit)} · {formatLength(room.height, unit)} high</span><span>{formatArea(floorArea(room), unit)}</span></div>
       </section>
       <aside className="panel controls">
         <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>
@@ -146,7 +148,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
           </div>
         </> : <>
           <h3>Save &amp; share</h3>
-          <p>{pieces} {pieces === 1 ? 'piece' : 'pieces'} · {formatArea(room.width * room.depth, unit)}</p>
+          <p>{pieces} {pieces === 1 ? 'piece' : 'pieces'} · {formatArea(floorArea(room), unit)}</p>
           <button onClick={save}>Save to my spaces</button>
           <button className="secondary" onClick={download}>Download room JSON ↓</button>
           <p className="notice">The download is a JSON data file with your room's size, colors, furniture and plan. Image and link sharing aren't available yet.</p>

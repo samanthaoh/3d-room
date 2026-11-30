@@ -210,7 +210,8 @@ export default function PlanSetup({ room, update, onDone }) {
       setError(`That makes your home smaller than ${limitsIn(unit).min} or larger than ${limitsIn(unit).max} ${UNITS[unit].long} across. Check the length you typed and the walls you clicked.`);
       return false;
     }
-    update({ width: result.width, depth: result.depth, plan: result.plan });
+    // A plan's own walls give the home its shape, so a typed L or U shape no longer applies.
+    update({ width: result.width, depth: result.depth, plan: result.plan, outline: undefined });
     return true;
   }
 

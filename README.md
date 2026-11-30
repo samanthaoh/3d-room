@@ -188,3 +188,19 @@ The hero's 3D scene (`src/components/HeroRoom3D.jsx`) builds the Sage & Oak samp
 Verify with `npm run test:e2e -- tests/home-demo.spec.js`.
 
 Running the browser tests on a machine with limited graphics: each test opens 3D views, so many parallel workers can stall the browser. If tests fail while creating a browser context, run `npm run test:e2e -- --workers=2`.
+
+### Nonrectangular rooms
+
+On **Your room**, the **Room size** option has a Room shape picker with Rectangle, L-shaped, and U-shaped outlines. Expand **Customize corners** to enter boundary corners in metres or feet, add a corner after an existing one, or remove corners. X is measured from the left and Y from the top of the overall bounds. Apply outline validates all corners together: 3–24 distinct points, no crossing or overlapping edges, and coordinates reaching the overall width and length. Angled walls are supported; internal holes are not. Shape buttons apply immediately; size presets preserve the current outline.
+
+Overall width and length scale the outline proportionally. Expand **Wall lengths** for actual segment measurements. Floor area uses the polygon area, including concave cutouts. Both previews, furniture fit warnings, new furniture placement, browser saves, and JSON exports use the same outline. Existing saves without an outline remain rectangular. Rooms built from a floor plan take their shape from the plan's walls instead, so measuring a plan clears any typed shape. Corner numbers appear in the 2D preview. Applying an overall resize resets unapplied corner edits.
+
+Verification: `npm test`, `npm run build`, and `npm run test:e2e -- tests/room-outline.spec.js`. For manual review, select L-shaped and U-shaped, edit a corner, inspect wall lengths and area in both units, try a crossing boundary, then resize, furnish, save, and reopen. Check that furniture in cutouts is flagged and the saved card retains the outline. The browser test captures 2D and 3D screenshots in its test output.
+
+### Object sizes and adding furniture
+
+In Furnish, search the catalog, choose a piece, and set its width, depth, and height before adding. Metres and feet are supported; each dimension must be 0.05–30 m. Fit feedback checks the configured size against the actual room outline and ceiling before adding, and warns when no open spot remains. Added objects are automatically selected; **View in room** returns to the preview and **Undo add** removes the last added object.
+
+Select an existing object and use **Edit size** in the preview toolbar to reach its dimension controls. Apply object dimensions updates only that instance; Use default size fills the catalog measurements for the next apply. Both previews, placement, overlap/boundary/height warnings, saved projects, and JSON exports use instance sizes. Resizing retains the object's position anchors and rotation; inspect fit warnings afterward. Models scale along each axis to match the entered outer dimensions.
+
+Validation: `npm test`; `npm run test:e2e -- tests/object-dimensions.spec.js tests/room-controls.spec.js tests/furniture-fit.spec.js tests/ux-fixes.spec.js`. Manual checks: search and clear an unmatched term, add two differently sized couches, edit one in feet, inspect both views, undo an addition, restore defaults, then save/reopen. Check desktop and mobile layouts; invalid or unapplied entries must leave the placed object unchanged.

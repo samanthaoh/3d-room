@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { getFurniture } from '../room/furniture.js';
+import { getFurniture, furnitureAsset } from '../room/furniture.js';
 
 // Procedural assets need no downloads, image files, or external model licenses.
 // Every call returns an independently owned group; dispose its meshes on removal.
@@ -274,8 +274,8 @@ function buildPlant(group, asset) {
 
 const builders = { sofa: buildSofa, bed: buildBed, table: buildTable, chair: buildChair, dresser: buildDresser, bookshelf: buildBookshelf, plant: buildPlant };
 
-export function createFurnitureModel(type) {
-  const asset = getFurniture(type);
+export function createFurnitureModel(type, dimensions = {}) {
+  const asset = furnitureAsset({ ...dimensions, type });
   const build = builders[type];
   if (!asset || !build) return null;
   const group = new THREE.Group();

@@ -1,3 +1,4 @@
+import { floorPolygon, signedArea } from '../room/outline.js';
 import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -77,22 +78,36 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       scene.add(mesh);
       return mesh;
     }
-    const floor3d = box(room.width, 0.12, room.depth, 0, -0.06, 0, room.floorColor);
-    floor3d.receiveShadow = true;
-    // The floor plan is drawn onto the top of the floor once its image has loaded.
-    let disposed = false;
-    const floorTop = floor3d.material.clone();
-    floor3d.material = [floor3d.material, floor3d.material, floorTop, floor3d.material, floor3d.material, floor3d.material];
-    floorPlanTexture(room).then(texture => {
-      if (!texture) return;
-      if (disposed) { texture.dispose(); return; }
-      floorTop.map = texture;
-      floorTop.color.set('#ffffff');
-      floorTop.needsUpdate = true;
-      render();
-    }).catch(() => {});
-    const height = room.height;
     const planWalls = wallsInRoom(room);
+    // Rooms built from a floor plan take their shape from its walls; typed rooms can be L or U shaped.
+    const shaped = Boolean(room.outline) && !planWalls.length;
+    const polygon = floorPolygon(room);
+    if (signedArea(polygon) < 0) polygon.reverse();
+    let disposed = false;
+    // The top face of the floor, which carries the plan picture once it loads.
+    let floorTop = null;
+    if (shaped) {
+      const shape = new THREE.Shape(polygon.map(p => new THREE.Vector2(p.x - room.width / 2, room.depth / 2 - p.y)));
+      const floorMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: room.floorColor, roughness: 0.85, side: THREE.DoubleSide }));
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+    } else {
+      const floor3d = box(room.width, 0.12, room.depth, 0, -0.06, 0, room.floorColor);
+      floor3d.receiveShadow = true;
+      // The floor plan is drawn onto the top of the floor once its image has loaded.
+      floorTop = floor3d.material.clone();
+      floor3d.material = [floor3d.material, floor3d.material, floorTop, floor3d.material, floor3d.material, floor3d.material];
+      floorPlanTexture(room).then(texture => {
+        if (!texture) return;
+        if (disposed) { texture.dispose(); return; }
+        floorTop.map = texture;
+        floorTop.color.set('#ffffff');
+        floorTop.needsUpdate = true;
+        render();
+      }).catch(() => {});
+    }
+    const height = room.height;
     // Plan walls that drop to a low ledge while they stand between the camera and the room.
     const cutaway = [];
     if (planWalls.length) {
@@ -156,6 +171,18 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
           if (sill) sill.scale.y = Math.min(1, cut * height / SILL_HEIGHT);
         } });
       }
+    } else if (shaped) {
+      // Interior-facing planes hide near walls from outside, keeping the room visible.
+      const wallMaterial = new THREE.MeshStandardMaterial({ color: room.wallColor, side: THREE.FrontSide, roughness: 0.9 });
+      polygon.forEach((a, i) => {
+        const b = polygon[(i + 1) % polygon.length];
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(b.x - a.x, b.y - a.y), room.height), wallMaterial);
+        wall.position.set((a.x + b.x - room.width) / 2, room.height / 2, (a.y + b.y - room.depth) / 2);
+        wall.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x);
+        wall.receiveShadow = true;
+        wall.userData.isWall = true;
+        scene.add(wall);
+      });
     } else {
       // Interior-facing planes hide near walls from outside, keeping the room visible.
       const wallMaterial = new THREE.MeshStandardMaterial({ color: room.wallColor, side: THREE.FrontSide, roughness: 0.9 });
@@ -192,7 +219,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     }
     const models = new Map();
     for (const item of room.furniture) {
-      const model = createFurnitureModel(item.type);
+      const model = createFurnitureModel(item.type, item);
       if (!model) continue;
       const transform = furnitureTransform(room, item);
       model.position.set(transform.x, transform.y, transform.z);
@@ -345,7 +372,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       disposed = true;
       cancelAnimationFrame(fading);
       controls.removeEventListener('change', changed);
-      floorTop.map?.dispose();
+      floorTop?.map?.dispose();
       const materials = new Set();
       scene.traverse(object => { object.geometry?.dispose(); [object.material].flat().forEach(material => material && materials.add(material)); });
       materials.forEach(material => material.dispose());
