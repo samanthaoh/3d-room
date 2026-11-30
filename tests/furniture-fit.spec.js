@@ -6,6 +6,9 @@ test('fit warnings update for overlaps, movement, rotation, deletion and reopeni
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await expect(feedback(page)).toContainText('No boundary or overlap issues found.');
   await page.getByRole('button', { name: 'Add couch to room' }).click();
+  // The second couch lands in an open spot; move it onto the first to create an overlap.
+  await expect(feedback(page)).toContainText('No boundary or overlap issues found.');
+  await page.getByRole('slider', { name: /Vertical/ }).fill('38.8');
   await expect(feedback(page)).toContainText('Couch 1 overlaps Couch 2.');
   await page.getByRole('slider', { name: /Vertical/ }).fill('75');
   await expect(feedback(page)).toContainText('No boundary or overlap issues found.');

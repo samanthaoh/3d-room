@@ -4,6 +4,7 @@ import { createRoom } from './model.js';
 import { furnitureCatalog } from './furniture.js';
 import { furnitureTransform, isRoom } from './schema.js';
 import { canPlaceFurniture, placeFurniture } from './placement.js';
+import { checkFurnitureFit } from './fit.js';
 
 test('each catalog piece starts centered, has a unique instance ID, and matches the shared schema', () => {
   const room = createRoom();
@@ -17,6 +18,20 @@ test('each catalog piece starts centered, has a unique instance ID, and matches 
     assert.ok(isRoom({ ...room, furniture: [item] }));
   }
   assert.deepEqual(room.furniture, []);
+});
+
+test('new pieces go to an open spot instead of on top of existing furniture', () => {
+  const room = createRoom();
+  for (const type of ['sofa', 'sofa', 'table', 'chair', 'plant', 'bookshelf']) room.furniture.push(placeFurniture(room, type));
+  assert.deepEqual(checkFurnitureFit(room), []);
+});
+
+test('a room with no open spot still places the piece, at the center', () => {
+  const room = { ...createRoom(), width: 2.2, depth: 2.2 };
+  room.furniture.push(placeFurniture(room, 'bed'));
+  const second = placeFurniture(room, 'bed');
+  const transform = furnitureTransform(room, second);
+  assert.ok(Math.abs(transform.x) < 1e-10 && Math.abs(transform.z) < 1e-10);
 });
 
 test('placement rejects unknown and oversized pieces including height', () => {

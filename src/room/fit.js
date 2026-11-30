@@ -19,7 +19,7 @@ export function furnitureFootprint(room, item) {
 }
 
 // Separating-axis test for rotated rectangular footprints, including containment.
-function overlaps(first, second) {
+export function overlaps(first, second) {
   for (const polygon of [first, second]) {
     for (let i = 0; i < 2; i++) {
       const dx = polygon[i + 1].x - polygon[i].x;

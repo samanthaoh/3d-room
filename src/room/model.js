@@ -33,6 +33,26 @@ export function loadSpace(storage, id) {
   return room;
 }
 
+export function deleteSpace(storage, id) {
+  // Read strictly first so a damaged library is never overwritten.
+  const records = readStoredRecords(storage);
+  if (!records.some(item => item?.id === id)) throw new Error('This saved space is no longer available.');
+  const remaining = records.filter(item => item?.id !== id);
+  storage.setItem(SPACES_STORAGE_KEY, JSON.stringify(remaining));
+  return remaining.map(normalizeRoom).filter(Boolean);
+}
+
+export function duplicateSpace(storage, id) {
+  const records = readStoredRecords(storage);
+  const original = records.map(normalizeRoom).find(room => room?.id === id);
+  if (!original) throw new Error('This saved space is no longer available.');
+  const name = `${original.name || 'Untitled space'} (copy)`.slice(0, 80);
+  const copy = { ...original, id: crypto.randomUUID(), name, updatedAt: new Date().toISOString(), furniture: original.furniture.map(item => ({ ...item })) };
+  const updated = [copy, ...records];
+  storage.setItem(SPACES_STORAGE_KEY, JSON.stringify(updated));
+  return { copy, spaces: updated.map(normalizeRoom).filter(Boolean) };
+}
+
 export function saveSpace(storage, room) {
   const validated = normalizeRoom(room);
   if (!validated) throw new Error('Room data does not match schema version 1.');

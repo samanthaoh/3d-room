@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import RoomPreview from '../components/RoomPreview';
+import { formatSize } from '../room/units.js';
+import { useUnits } from '../components/Units';
 
 function savedDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'Saved project' : `Saved ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
 
-export default function Library({ spaces, start, open, notice, storageError = '' }) {
+export default function Library({ spaces, start, open, remove, duplicate, notice, storageError = '' }) {
+  const { unit } = useUnits();
+  const [confirmingId, setConfirmingId] = useState(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
   const projects = spaces.filter(room => (room.name || 'Untitled space').toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => sort === 'name'
@@ -28,12 +32,16 @@ export default function Library({ spaces, start, open, notice, storageError = ''
       </div>
     </div>
     {spaces.length === 0 ? storageError ? null : <div className="library-empty">
-      <div className="empty-room-icon" aria-hidden="true">⌂</div><span className="eyebrow">A BLANK CANVAS, A FRESH START</span><h2>Make space for your first idea.</h2><p>Start with a floor plan or a sample room.<br/>Save your design and it will be waiting right here.</p><button onClick={start}>Create your first space ↗</button>
+      <div className="empty-room-icon" aria-hidden="true">⌂</div><span className="eyebrow">A BLANK CANVAS, A FRESH START</span><h2>Make space for your first idea.</h2><p>Start with a floor plan or a sample room.<br/>Save your design and it will be waiting right here.</p><button onClick={start}>Create your first space →</button>
       <div className="empty-journey"><span>01 &nbsp; Plan your room</span><span>02 &nbsp; Make it yours</span><span>03 &nbsp; Save for later</span></div>
     </div> : projects.length === 0 ? <div className="library-no-results" role="status"><h2>No spaces found.</h2><p>Try a different room name to find your project.</p><button className="secondary" onClick={() => setQuery('')}>Clear search</button></div> : <div className="library-grid">
       {projects.map(room => <article className="project-card" key={room.id}>
         <div className="project-preview"><RoomPreview room={room}/><span className="project-badge">Room project</span></div>
-        <div className="project-details"><h2>{room.name || 'Untitled space'}</h2><p>{room.width} × {room.depth} m <span>·</span> {room.furniture.length} {room.furniture.length === 1 ? 'piece' : 'pieces'}</p><div className="project-card-footer"><small>{savedDate(room.updatedAt)}</small><button className="text-button" onClick={() => open(room)} aria-label={`Open ${room.name || 'Untitled space'}`}>Open space ↗</button></div></div>
+        <div className="project-details"><h2>{room.name || 'Untitled space'}</h2><p>{formatSize(room.width, room.depth, unit)} <span>·</span> {room.furniture.length} {room.furniture.length === 1 ? 'piece' : 'pieces'}</p><div className="project-card-footer"><small>{savedDate(room.updatedAt)}</small><button className="text-button" onClick={() => open(room)} aria-label={`Open ${room.name || 'Untitled space'}`}>Open space →</button></div>
+          {confirmingId === room.id
+            ? <div className="project-confirm" role="group" aria-label={`Confirm deleting ${room.name || 'Untitled space'}`}><p>Delete “{room.name || 'Untitled space'}”? This can't be undone.</p><div><button className="danger-button" onClick={() => { setConfirmingId(null); remove(room); }}>Delete</button><button className="secondary" autoFocus onClick={() => setConfirmingId(null)}>Cancel</button></div></div>
+            : <div className="project-actions"><button className="text-button" onClick={() => duplicate(room)} aria-label={`Duplicate ${room.name || 'Untitled space'}`}>Duplicate</button><button className="text-button danger-text" onClick={() => setConfirmingId(room.id)} aria-label={`Delete ${room.name || 'Untitled space'}`}>Delete</button></div>}
+        </div>
       </article>)}
       {!query.trim() && <button className="new-space-card" onClick={start}><span aria-hidden="true">+</span><strong>A new possibility</strong><small>Create another space</small></button>}
     </div>}

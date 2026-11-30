@@ -65,7 +65,7 @@ In Furnish, add each of the seven furniture types and inspect its geometry in 3D
 
 ## Saved-spaces library
 
-My spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Create a space is available in the header and grid. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
+My spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Duplicate makes an independent copy named “(copy)”, and Delete asks for confirmation on the card before removing a project. Create a space is available in the header and grid. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
 
 Manual checks: save two rooms with different names; verify previews and dates, search and clear, switch sort order, and reopen each room. Check the empty state in a browser with no saved projects, then inspect the layout at mobile and desktop widths.
 
@@ -75,7 +75,7 @@ The [version 1 room-data contract](docs/room-data.md) defines room dimensions, f
 
 ## Furniture selection and placement
 
-In Furnish, select a catalog card and use Add to room. New pieces start centered and are automatically selected; pieces larger than the room are disabled. Select placed objects by clicking in 2D/3D or using the accessible room list. The selected item has a visible outline and position, rotation, and removal controls. Camera position is retained during furniture edits. Fit warnings flag overlaps without preventing placement.
+In Furnish, select a catalog card and use Add to room. New pieces go in the open spot nearest the center, keeping 10 cm from other furniture, and are automatically selected. If no open spot is left, the piece goes in the center and the fit warning shows the overlap. Pieces larger than the room are disabled. Pieces are numbered within each type (Chair 1, Chair 2, Couch 1). Select placed objects by clicking in 2D/3D or using the accessible room list. The selected item has a visible outline and position, rotation, and removal controls. Camera position is retained during furniture edits. Fit warnings flag overlaps without preventing placement.
 
 Manual checks: add two copies of a piece, select each in both views and the room list, move/rotate/remove the selected instance, and verify the other remains unchanged. Orbit the camera and confirm dragging does not select an object; save and reopen to check placements persist. Check keyboard selection in the catalog, room list, and 2D view. Test a small room to verify oversized pieces cannot be added.
 
@@ -89,13 +89,13 @@ Manual checks: drag and rotate each furniture type in both views; release outsid
 
 ## Upload references
 
-Upload a JPG or PNG, then continue to Check walls: the image appears above the workspace with Show/Hide controls. It remains available through Furnish, Style, and Share. Save and reopen a space to retain the reference. Return to Upload to replace or remove it. Existing rooms without images still load normally. Browser storage limits can prevent saving multiple large references; the save error retains the active room and JSON download remains available.
+Upload a JPG or PNG, then continue to Check walls: the image appears above the workspace with Show/Hide controls. On Furnish, Style, and Share it starts collapsed so the editor stays on the first screen; Show reference opens it, and that choice carries across those steps for the visit. Save and reopen a space to retain the reference. Return to Upload to replace or remove it. Existing rooms without images still load normally. Browser storage limits can prevent saving multiple large references; the save error retains the active room and JSON download remains available.
 
 Manual checks: upload portrait and landscape images; navigate every editor step; hide/show the reference; save/reload/reopen; replace and remove the image. Test an unreadable image, a file over 10 MB, and a PDF. Select two images quickly to verify the newest selection wins. Image decoding and browser rendering still need manual verification.
 
 ## Room dimensions
 
-Check walls offers Compact room (3 × 3 m), Bedroom (4 × 3.5 m), Living room (5 × 4 m), and Open space (7 × 5 m) presets. Presets apply immediately. Custom width, length, and wall height accept decimal metres from 1–30; Apply dimensions validates all fields before updating the room. Length maps to the existing `depth` field in saved data. Both 2D and 3D are available during layout review. Resizing updates floor area, wall/floor geometry, and camera framing, while preserving furniture sizes, relative anchors, and colors.
+Check walls offers Compact room (3 × 3 m), Bedroom (4 × 3.5 m), Living room (5 × 4 m), and Open space (7 × 5 m) presets. Presets apply immediately. Custom width, length, and wall height accept decimal metres from 1–30, or feet from 3.3–98.4 after switching Metres/Feet. The unit choice is remembered in the browser; rooms are always saved in metres. Apply dimensions validates all fields before updating the room. When a metre entry has a side of 10 m or more, or walls 5 m or taller, the app offers to re-read the numbers as feet. Length maps to the existing `depth` field in saved data. Both 2D and 3D are available during layout review. Resizing updates floor area, wall/floor geometry, and camera framing, while preserving furniture sizes, relative anchors, and colors.
 
 Manual checks: apply each preset; enter decimal dimensions; clear a field and enter out-of-range values to check errors; switch between 2D/3D; inspect floor/wall proportions and camera framing; save and reopen. Unapplied custom entries leave the room at its last applied dimensions. Check furniture placement after shrinking a furnished room.
 

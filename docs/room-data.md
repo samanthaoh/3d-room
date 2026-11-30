@@ -27,7 +27,7 @@ Use this structure for editor state, browser saves, and JSON exports. Runtime va
 | `schemaVersion` | Integer `1`. Increment for breaking changes and add an explicit migration. |
 | `id` | Nonempty stable project ID, generated with `crypto.randomUUID()` for new rooms. |
 | `name` | Display name, up to 80 characters. Empty names display as Untitled space. |
-| `width`, `depth`, `height` | Finite numbers in metres, each from 1 through 30. Default height is 2.7. |
+| `width`, `depth`, `height` | Finite numbers in metres, each from 1 through 30. Default height is 2.7. Feet are a display and input option only; they are converted to metres before saving. |
 | `wallColor`, `floorColor` | Six-digit `#RRGGBB` strings. |
 | `source` | Filename or `Demo layout`; no binary upload data. |
 | `referenceImage` | Optional compact PNG/JPEG base64 data URL (up to 1,500,000 characters), or `null`. Included in browser saves and JSON exports; absence is valid for older rooms. |
@@ -40,7 +40,7 @@ Each furniture instance has a nonempty unique `id` within its room, a catalog `t
 
 To preserve existing projects, `x` and `y` are **percentages of the floor plan**, not metres. The origin is the upper-left floor corner. X increases right; Y increases down the plan (toward the front of the 3D room). They locate the upper-left corner of the **unrotated** furniture footprint. Rotation is clockwise in degrees around its center. Positive 90° turns a chair facing the top of the plan to face right.
 
-Furniture width/depth/height come from `src/room/furniture.js` in metres. Do not duplicate them in saved instances. Changing room dimensions preserves percentage anchors and fixed furniture sizes. Moving or rotating does not enforce containment or prevent collisions; even valid data may extend beyond a wall. The editor sliders expose the full 0–100% position range. New pieces are centered and must fit the unrotated room dimensions; subsequent movement and rotation do not enforce containment.
+Furniture width/depth/height come from `src/room/furniture.js` in metres. Do not duplicate them in saved instances. Changing room dimensions preserves percentage anchors and fixed furniture sizes. Moving or rotating does not enforce containment or prevent collisions; even valid data may extend beyond a wall. The editor sliders expose the full 0–100% position range. New pieces go in the open spot nearest the center (the center itself when no spot is open) and must fit the unrotated room dimensions; subsequent movement and rotation do not enforce containment.
 
 Three.js uses a centered floor origin, X right, Y up, and Z toward the front. Use `furnitureTransform(room, item)` instead of implementing another conversion:
 

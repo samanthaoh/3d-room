@@ -59,3 +59,33 @@ test('strict library reads distinguish unreadable storage from an empty library'
     assert.equal(storage.getItem(SPACES_STORAGE_KEY), raw);
   }
 });
+
+test('deleting a saved space removes only that space and keeps unreadable records', async () => {
+  const { deleteSpace } = await import('./model.js');
+  const storage = store();
+  const first = createRoom(); const second = createRoom();
+  saveSpace(storage, first); saveSpace(storage, second);
+  const legacy = { id: 'future', schemaVersion: 99 };
+  storage.setItem(SPACES_STORAGE_KEY, JSON.stringify([...JSON.parse(storage.getItem(SPACES_STORAGE_KEY)), legacy]));
+  const remaining = deleteSpace(storage, first.id);
+  assert.deepEqual(remaining.map(room => room.id), [second.id]);
+  assert.deepEqual(JSON.parse(storage.getItem(SPACES_STORAGE_KEY)).at(-1), legacy);
+  assert.throws(() => deleteSpace(storage, first.id));
+  storage.setItem(SPACES_STORAGE_KEY, '{broken');
+  assert.throws(() => deleteSpace(storage, second.id));
+  assert.equal(storage.getItem(SPACES_STORAGE_KEY), '{broken');
+});
+
+test('duplicating a saved space creates an independent copy with a new ID and name', async () => {
+  const { duplicateSpace } = await import('./model.js');
+  const storage = store();
+  const room = { ...createRoom(), name: 'Bedroom', furniture: [{ id: 'bed-1', type: 'bed', x: 10, y: 20, rotation: 90 }] };
+  saveSpace(storage, room);
+  const { copy, spaces } = duplicateSpace(storage, room.id);
+  assert.notEqual(copy.id, room.id);
+  assert.equal(copy.name, 'Bedroom (copy)');
+  assert.equal(spaces.length, 2);
+  assert.deepEqual(loadSpace(storage, copy.id).furniture, room.furniture);
+  assert.equal(duplicateSpace(storage, copy.id).copy.name, 'Bedroom (copy) (copy)');
+  assert.throws(() => duplicateSpace(storage, 'missing'));
+});

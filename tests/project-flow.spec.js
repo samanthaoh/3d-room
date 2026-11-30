@@ -18,6 +18,9 @@ const reference = page => page.getByRole('img', { name: 'Uploaded floor plan: st
 async function checkStep(page, route, label) {
   await expect(page).toHaveURL(new RegExp('#' + route + '$'));
   await expect(page.getByRole('navigation', { name: 'Room design steps' }).getByRole('link', { name: new RegExp(label) })).toHaveAttribute('aria-current', 'step');
+  // Furnish, Style and Share start with the plan collapsed; it must still be one click away.
+  const show = page.getByRole('button', { name: 'Show reference' });
+  if (await show.count()) await show.click();
   await expect(reference(page)).toBeVisible();
 }
 

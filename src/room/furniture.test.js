@@ -1,4 +1,10 @@
 import { test } from 'node:test';
+import { furnitureLabels } from './furniture.js';
+
+test('furniture labels are numbered separately for each type', () => {
+  const labels = furnitureLabels([{ id: 'a', type: 'bed' }, { id: 'b', type: 'dresser' }, { id: 'c', type: 'chair' }, { id: 'd', type: 'chair' }, { id: 'e', type: 'sofa' }]);
+  assert.deepEqual([...labels.values()], ['Bed 1', 'Dresser 1', 'Chair 1', 'Chair 2', 'Couch 1']);
+});
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { furnitureCatalog } from './furniture.js';

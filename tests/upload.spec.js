@@ -58,7 +58,7 @@ test('PDF replaces an image with explicit preview guidance and can be removed', 
   await picker(page).setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
   await expect(preview(page)).toHaveCount(0);
   await expect(page.getByText('Attached: plan.pdf', { exact: true })).toBeVisible();
-  await expect(page.getByText(/This attachment has no image preview/)).toBeVisible();
+  await expect(page.getByText(/PDF plans can't be previewed yet/)).toBeVisible();
   await page.getByRole('button', { name: 'Remove attachment' }).click();
   await expect(page.getByText('No floor plan attached yet.')).toBeVisible();
 });

@@ -11,3 +11,13 @@ export const furnitureCatalog = [
 export function getFurniture(type) {
   return furnitureCatalog.find(asset => asset.type === type);
 }
+
+/** Display names numbered within each type, e.g. "Chair 1", "Chair 2", "Couch 1". */
+export function furnitureLabels(furniture) {
+  const counts = new Map();
+  return new Map(furniture.map(item => {
+    const count = (counts.get(item.type) ?? 0) + 1;
+    counts.set(item.type, count);
+    return [item.id, `${getFurniture(item.type)?.name ?? 'Item'} ${count}`];
+  }));
+}
