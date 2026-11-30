@@ -179,6 +179,10 @@ Suggested final demo:
 
 Run `npm run test:e2e -- tests/sample-room.spec.js` to verify the complete sample and capture 2D/3D screenshots under `test-results/`. Unit tests check validity, all eight pieces, fit, fresh IDs, and exact save/reopen transforms. To reset for another take, return Home and open the sample again; save with a distinct name if retaining multiple takes.
 
-## Animated home preview
+## Home page
 
-The Home hero loops through Plan, Furnish, Arrange, and Style every 3.5 seconds using the local room preview. Pause/play and individual scene buttons control playback. Reduced-motion preferences disable autoplay and transitions; manual scene selection remains available. The animation uses separate demo data and never changes the current project. Verify with `npm run test:e2e -- tests/home-demo.spec.js`.
+The home page follows one idea per section: the hero, **Three steps. That's it.** (Add your plan, Furnish at real size, Style it and save), four feature tiles, a closing call to action, and a short FAQ. Every claim describes something the app does today. The whole app uses Inter.
+
+The hero's 3D scene (`src/components/HeroRoom3D.jsx`) builds the Sage & Oak sample in plain Three.js: the room outline draws itself on the floor, the walls rise, then each piece of furniture rises out of the floor (pieces below the floor are clipped). After about five seconds the room turns slowly and visitors can drag to look around. Walls between the camera and the room drop to a low ledge so the inside stays visible, and two chips show the room's size in the chosen unit. Pause animation and Replay animation control playback; the loop only runs while the hero is on screen. Reduced-motion visitors see the finished room without motion controls, and browsers without WebGL see a still 2D preview. The scene uses its own copy of the sample and never changes the current project. Sections below the hero fade in once as they scroll into view, except with reduced motion.
+
+Verify with `npm run test:e2e -- tests/home-demo.spec.js`.
