@@ -1,6 +1,7 @@
 import { floorPolygon, signedArea } from '../room/outline.js';
-import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
+import { moveFurniture } from '../room/manipulation.js';
 import { useEffect, useRef, useState } from 'react';
+import RotateHandle from './RotateHandle';
 import * as THREE from 'three';
 import { createFurnitureModel } from '../assets/furniture.js';
 import { furnitureTransform } from '../room/schema.js';
@@ -12,8 +13,9 @@ import { DOOR_HEIGHT, SILL_HEIGHT, openingsInRoom, wallsInRoom } from '../room/p
 // Plan walls facing the camera drop to this share of their height, so the room stays visible.
 const CUTAWAY = 0.12;
 
-export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture }) {
+export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture, onEditSize, onDelete }) {
   const host = useRef(null);
+  const handle = useRef(null);
   const actions = useRef({});
   const cameraState = useRef(null);
   const callbacks = useRef({ onSelect, onTransform, onDropFurniture });
@@ -38,14 +40,29 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
-    renderer.domElement.setAttribute('aria-label', 'Interactive 3D room. Drag to orbit, scroll to zoom, right-drag to pan.');
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D room. Drag to orbit, two-finger swipe or right-drag to move around, pinch or scroll wheel to zoom.');
     renderer.domElement.tabIndex = 0;
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.minDistance = 1;
     controls.maxDistance = 100;
+    // Wheel events are handled below: a trackpad's two-finger swipe moves the view, pinch zooms.
+    controls.enableZoom = false;
     const size = Math.max(room.width, room.depth, room.height, 3);
-    function render() { renderer.render(scene, camera); }
+    // The selected piece, which the rotate handle floats above.
+    let selectedModel = null;
+    function placeHandle() {
+      const element = handle.current;
+      if (!element) return;
+      if (!selectedModel) { element.style.visibility = 'hidden'; return; }
+      const bounds = new THREE.Box3().setFromObject(selectedModel);
+      const top = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.05, (bounds.min.z + bounds.max.z) / 2).project(camera);
+      const visible = top.z < 1 && Math.abs(top.x) <= 1 && Math.abs(top.y) <= 1;
+      element.style.visibility = visible ? 'visible' : 'hidden';
+      element.style.left = `${(top.x + 1) / 2 * container.clientWidth}px`;
+      element.style.top = `${(1 - top.y) / 2 * container.clientHeight}px`;
+    }
+    function render() { renderer.render(scene, camera); placeHandle(); }
     function reset() {
       controls.target.set(0, room.height / 3, 0);
       // Close enough that the room fills most of the view, backing off on narrow screens.
@@ -229,8 +246,56 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       models.set(item.id, model);
       if (item.id === selectedId) {
         scene.add(new THREE.BoxHelper(model, '#517b38'));
+        selectedModel = model;
       }
     }
+    // The rotate handle turns the selected piece here while dragging; it's saved on release.
+    const selectedItem = room.furniture.find(item => item.id === selectedId);
+    Object.assign(actions.current, {
+      center: () => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const point = (selectedModel ? selectedModel.position.clone() : new THREE.Vector3()).project(camera);
+        return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
+      },
+      previewRotation: degrees => {
+        if (!selectedModel || !selectedItem) return;
+        selectedModel.rotation.y = furnitureTransform(room, { ...selectedItem, rotation: degrees }).rotationY;
+        scene.children.filter(object => object.type === 'BoxHelper').forEach(helper => helper.update());
+        render();
+      },
+    });
+
+    // Two-finger swipes on a trackpad slide the view across the floor: left and right move
+    // sideways, up and down move forward and back. Pinching (which browsers send as a wheel
+    // event with Ctrl) and a mouse wheel's notches zoom.
+    const wheel = event => {
+      event.preventDefault();
+      // Telling a mouse wheel from a trackpad: Firefox reports wheel notches in lines; Chrome and
+      // Safari report a trackpad's swipe with wheelDeltaY at exactly -3 times deltaY, and a wheel
+      // notch as a big step whose wheelDeltaY is a multiple of 120. Sideways movement is a trackpad.
+      const trackpad = event.deltaX !== 0 || (event.wheelDeltaY !== undefined && event.wheelDeltaY === -3 * event.deltaY);
+      const notch = event.deltaMode !== 0 || (!trackpad && Math.abs(event.deltaY) >= 50 && Math.abs(event.wheelDeltaY ?? 120) % 120 === 0);
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientHeight : 1;
+      if (event.ctrlKey || notch) {
+        actions.current.zoom(Math.exp(event.deltaY * scale * (event.ctrlKey ? 0.01 : 0.0015)));
+        return;
+      }
+      const distance = camera.position.distanceTo(controls.target);
+      const perPixel = 2 * distance * Math.tan(camera.fov * Math.PI / 360) / Math.max(container.clientHeight, 1);
+      const forward = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize();
+      const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+      const shift = right.multiplyScalar(event.deltaX * scale * perPixel).add(forward.multiplyScalar(-event.deltaY * scale * perPixel));
+      // Keep the view's center over the room, with a little room to spare.
+      const limit = { x: room.width / 2 + 1, z: room.depth / 2 + 1 };
+      const target = controls.target.clone().add(shift);
+      target.x = Math.max(-limit.x, Math.min(limit.x, target.x));
+      target.z = Math.max(-limit.z, Math.min(limit.z, target.z));
+      shift.subVectors(target, controls.target);
+      camera.position.add(shift);
+      controls.target.add(shift);
+      controls.update();
+    };
+    renderer.domElement.addEventListener('wheel', wheel, { passive: false });
 
     const raycaster = new THREE.Raycaster();
     let pointerStart = null;
@@ -260,8 +325,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       event.stopImmediatePropagation();
       cast(event);
       const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
-      if (tool === 'rotate') drag.patch = rotateFurniture(drag.item, event.clientX - pointerStart.x, event.shiftKey);
-      else if (point) drag.patch = moveFurniture(drag.item, (point.x - drag.point.x) / room.width * 100, (point.z - drag.point.z) / room.depth * 100);
+      if (point) drag.patch = moveFurniture(drag.item, (point.x - drag.point.x) / room.width * 100, (point.z - drag.point.z) / room.depth * 100);
       const transform = furnitureTransform(room, { ...drag.item, ...drag.patch });
       const model = models.get(drag.item.id);
       model.position.set(transform.x, transform.y, transform.z);
@@ -358,6 +422,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     controls.addEventListener('change', changed);
     return () => {
       cameraState.current = { dimensionsKey, position: camera.position.clone(), target: controls.target.clone() };
+      renderer.domElement.removeEventListener('wheel', wheel);
       renderer.domElement.removeEventListener('pointerdown', pointerDown, true);
       renderer.domElement.removeEventListener('pointermove', pointerMove, true);
       renderer.domElement.removeEventListener('pointercancel', pointerCancel, true);
@@ -383,5 +448,12 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     };
   }, [room.width, room.depth, room.height, room.wallColor, room.floorColor, room.furniture, room.referenceImage, planKey, selectedId, selectable, tool, editable]);
 
-  return <div className="room-3d"><div ref={host} className="room-3d-canvas"/>{error ? <p role="alert" className="room-3d-help">{error}</p> : <><div className="camera-actions"><button className="secondary" onClick={() => actions.current.zoom?.(0.8)} aria-label="Zoom in">+</button><button className="secondary" onClick={() => actions.current.zoom?.(1.25)} aria-label="Zoom out">−</button><button className="secondary" onClick={() => actions.current.reset?.()}>Reset view</button></div><p className="room-3d-help">{onTransform && tool !== 'camera' ? (tool === 'rotate' ? 'Drag furniture left/right to rotate · Shift snaps to 15°' : 'Drag furniture to move it across the floor') : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}<br/>Drag empty space to orbit · Camera mode always controls the view</p></>}</div>;
+  const selected = onTransform && tool !== 'camera' ? room.furniture.find(item => item.id === selectedId) : null;
+  return <div className="room-3d"><div ref={host} className="room-3d-canvas"/>{error ? <p role="alert" className="room-3d-help">{error}</p> : <>
+    {selected && <div ref={handle} className="rotate-handle-anchor" style={{ visibility: 'hidden' }}>
+      <RotateHandle rotation={selected.rotation} center={() => actions.current.center?.() ?? { x: 0, y: 0 }} onPreview={degrees => actions.current.previewRotation?.(degrees)} onCommit={degrees => onTransform(selected.id, { rotation: degrees })} onEditSize={onEditSize} onDelete={onDelete}/>
+    </div>}
+    <div className="camera-actions"><button className="secondary" onClick={() => actions.current.zoom?.(0.8)} aria-label="Zoom in">+</button><button className="secondary" onClick={() => actions.current.zoom?.(1.25)} aria-label="Zoom out">−</button><button className="secondary" onClick={() => actions.current.reset?.()}>Reset view</button></div>
+    <p className="room-3d-help">{onTransform ? 'Drag pieces to move them · ' : ''}Drag empty space to orbit · Two-finger swipe to pan · Pinch to zoom</p>
+  </>}</div>;
 }

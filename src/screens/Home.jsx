@@ -21,7 +21,7 @@ const FAQ = [
 ];
 
 // Messages exactly as the editor shows them.
-const WARNINGS = ['Chair 2 overlaps Table 1.', 'Couch 1 extends beyond the room boundary.', 'Bookshelf 1 is taller than the room.'];
+const PLAN_STEPS = ['Walls found for you', 'Sized from the room sizes printed on it', 'Or type its width or square footage'];
 
 function UnitsDemo() {
   const { unit: appUnit } = useUnits();
@@ -33,7 +33,7 @@ function UnitsDemo() {
   </div>;
 }
 
-export default function Home({ start, openSample, navigate }) {
+export default function Home({ start, navigate }) {
   const { unit } = useUnits();
   return <>
     <section className="hero">
@@ -42,8 +42,7 @@ export default function Home({ start, openSample, navigate }) {
         <h1>Plan your room<br/>in 3D.</h1>
         <p className="hero-lede">Set your room’s size, place furniture at real size, and try colors before you move a thing.</p>
         <div className="actions">
-          <button className="landing-primary" onClick={start}>Create a space <span aria-hidden="true">→</span></button>
-          <button className="landing-link" onClick={openSample}>Open sample room ›</button>
+          <button className="landing-primary" onClick={start}><span className="cta-label">Create a space</span><span className="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></button>
         </div>
       </div>
       <figure className="hero-figure">
@@ -66,7 +65,7 @@ export default function Home({ start, openSample, navigate }) {
 
     <section className="landing-section" aria-labelledby="features-title">
       <Reveal className="landing-heading">
-        <h2 id="features-title">Real sizes. Clear warnings.</h2>
+        <h2 id="features-title">Real sizes, from your own plan.</h2>
         <p>Everything runs in your browser, with nothing to install.</p>
       </Reveal>
       <div className="feature-tiles">
@@ -76,13 +75,13 @@ export default function Home({ start, openSample, navigate }) {
           <ul className="tile-list tile-demo">{['sofa', 'bed', 'table', 'bookshelf'].map(type => { const piece = getFurniture(type); return <li key={type}><span className="swatch" aria-hidden="true"><FurnitureTopView type={type} fit/></span>{piece.name}<span className="tile-value">{formatSize(piece.width, piece.depth, unit)}</span></li>; })}</ul>
         </Reveal>
         <Reveal className="feature-tile" delay={100}>
-          <h3>Warnings as you go.</h3>
-          <p>3d-room flags pieces that overlap, cross a wall or stand taller than the ceiling.</p>
-          <ul className="tile-list tile-demo">{WARNINGS.map(warning => <li key={warning}><span className="warning-dot" aria-hidden="true"/>{warning}</li>)}</ul>
+          <h3>Your plan sizes itself.</h3>
+          <p>Upload a listing picture or PDF. 3d-room finds the walls and works out the real size, no measuring needed.</p>
+          <ul className="tile-list tile-demo">{PLAN_STEPS.map(step => <li key={step}><span className="saved-dot" aria-hidden="true"/>{step}</li>)}</ul>
         </Reveal>
         <Reveal className="feature-tile">
           <h3>Feet or metres.</h3>
-          <p>Switch any time on the Check walls step. Every measurement follows.</p>
+          <p>Switch any time on the Your room step. Every measurement follows.</p>
           <UnitsDemo/>
         </Reveal>
         <Reveal className="feature-tile" delay={100}>
@@ -97,7 +96,7 @@ export default function Home({ start, openSample, navigate }) {
       <Reveal>
         <h2 id="statement-title">Try the layout first.<br/>Then move the furniture.</h2>
         <div className="actions">
-          <button className="landing-primary" onClick={start}>Get started <span aria-hidden="true">→</span></button>
+          <button className="landing-primary" onClick={start}><span className="cta-label">Get started</span><span className="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></button>
           <button className="landing-link" onClick={() => navigate('library')}>See your saved spaces ›</button>
         </div>
       </Reveal>

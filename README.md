@@ -151,13 +151,9 @@ Start with **Create a space** on Home. On **Your room**, upload a plan and measu
 `npm run test:e2e -- tests/project-flow.spec.js` exercises this entire journey at desktop (1440 px) and mobile (390 px) widths. It verifies the current-step indicator, the plan on the floor across screens and reloads, exact furniture transforms, dimensions/colors, JSON export, and starting a clean project without changing the saved one. A separate regression checks that starting a new project during image preparation cancels the old upload's result.
 
 
-## Furniture fit warnings
+## Furniture fit checks
 
-The editor checks all placed furniture after adding, moving, rotating, deleting, resizing the room, or reopening a save. Feedback identifies pieces using their names and room-list numbers. Rotated rectangular footprints detect wall crossings and overlaps; exact edge contact is allowed. Ceiling-height warnings also catch tall pieces after room resizing. The same feedback appears in layout review, furnishing, styling, and sharing.
-
-These are approximate footprint checks, including for rounded or irregular furniture. They do not model door swings, walking clearance, or usable space beneath tables. Warnings do not block editing or saving and do not reposition furniture. During a 3D drag they update when the drag ends; sliders and 2D dragging update immediately.
-
-`npm test` covers rotated corners, containment, edge contact, separated rotated pieces, and room resizing. `npm run test:e2e -- tests/furniture-fit.spec.js` verifies warnings appear and clear in the editor, survive save/reopen, and remain readable at mobile width.
+The editor no longer shows a fit panel. The checks behind it stay in `src/room/fit.js` (rotated footprints crossing the room's edge or a plan wall, overlapping pieces, pieces taller than the ceiling; rugs never overlap) with unit tests (`npm test`), and placement still puts new pieces in an open spot clear of walls and furniture.
 
 ## Interaction regression checks
 
@@ -173,7 +169,7 @@ Suggested final demo:
 
 1. Open the sample from Home. Orbit the room and zoom in once; switch to 2D to show the two furniture groups.
 2. Select Chair 2 (the reading chair), move it slightly or adjust its rotation, then show the same change in 3D.
-3. Move a piece past a wall to demonstrate fit warnings, then restore it or reopen the sample for a clean take.
+3. Select a piece and turn it with the handle above it: 45° with the arrows, or press and drag the middle button.
 4. Open the Colors tab, adjust a finish, then continue to Save & share. Save and download the JSON.
 5. Open My spaces, reload, and reopen the saved sample to demonstrate persistence.
 

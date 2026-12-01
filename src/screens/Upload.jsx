@@ -5,7 +5,6 @@ import { validateUpload } from '../room/model';
 import PlanSetup from '../components/PlanSetup';
 import RoomDimensions from '../components/RoomDimensions';
 import RoomPreview from '../components/RoomPreview';
-import FurnitureFit from '../components/FurnitureFit';
 
 // The two ways to start, each with one line on when to pick it.
 const START_OPTIONS = [
@@ -56,7 +55,6 @@ export default function Upload({ room, update, navigate, openSample, startMode =
 
   return <>
     <div className="page-heading"><h1>Your room.</h1><p>Set up your home at its real size, so furniture fits for real. It takes about a minute.</p></div>
-    <div className="setup-fit"><FurnitureFit room={room}/></div>
     <section className="panel setup-panel" onDragOver={mode === 'plan' ? event => event.preventDefault() : undefined} onDrop={mode === 'plan' ? event => { event.preventDefault(); choose(event.dataTransfer.files); } : undefined}>
       <div className="setup-top">
         <label className="setup-name">Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>

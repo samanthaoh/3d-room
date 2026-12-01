@@ -6,12 +6,12 @@ const transforms = furniture => furniture.map(({ id, ...item }) => item);
 
 test('sample opens, saves, reopens and resets without replacing an existing saved demo', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto('/');
-  await page.getByRole('button', { name: /Open sample room/ }).click();
+  // The sample room opens from the Your room step.
+  await page.goto('/#upload');
+  await page.getByRole('button', { name: 'open the sample room' }).click();
   await expect(page).toHaveURL(/#furnish$/);
   await expect(page.getByLabel('Space name')).toHaveValue(sample.name);
   await expect(page.getByRole('heading', { name: 'In your room · 8' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Furniture fit checks' })).toContainText('No boundary or overlap issues found.');
   await expect(page.locator('.room-3d canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-3d.png') });
@@ -29,8 +29,8 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue('45');
   await page.getByRole('slider', { name: /Rotation/ }).fill('75');
   await page.getByRole('button', { name: 'Save space', exact: true }).click();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: /Open sample room/ }).click();
+  await page.locator('header').getByRole('button', { name: /Create a space/ }).click();
+  await page.getByRole('button', { name: 'open the sample room' }).click();
   await page.locator('.placed-items button').nth(1).click();
   await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue('45');
   await page.getByRole('button', { name: 'Save space', exact: true }).click();

@@ -1,32 +1,31 @@
 import { test, expect } from '@playwright/test';
-const newSize = page => page.getByRole('form', { name: 'New object dimensions', exact: true });
 const editSize = page => page.getByRole('form', { name: 'Selected object dimensions', exact: true });
 const saved = async page => {
   await page.getByRole('button', { name: 'Save space', exact: true }).click();
   return page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
 };
 
-test('search, customize, add, resize, undo and reopen independent objects', async ({ page }, testInfo) => {
+test('search, add in one click, resize beneath the room, undo and reopen independent objects', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto('/#furnish');
-  await page.getByRole('button', { name: '+ Add object', exact: true }).click();
-  await expect(page.locator('#furniture-search')).toBeFocused();
   await page.locator('#furniture-search').fill('unknown');
-  await expect(page.getByText('No objects match')).toBeVisible();
+  await expect(page.getByText('No furniture matches')).toBeVisible();
   await page.getByRole('button', { name: 'Clear search' }).click();
   await page.locator('#furniture-search').fill('couch');
   await expect(page.locator('#furniture-catalog button')).toHaveCount(1);
-  await newSize(page).getByLabel('New object width (m)', { exact: true }).fill('1.5');
-  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  // A click adds the couch at its standard size; its settings open beneath the room.
+  await page.getByRole('button', { name: 'Add couch to room' }).click();
+  await expect(page.getByRole('region', { name: 'Couch 1 settings' })).toBeVisible();
+  await editSize(page).getByLabel('Selected object width (m)', { exact: true }).fill('1.5');
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
   await expect(editSize(page).getByLabel('Selected object width (m)', { exact: true })).toHaveValue('1.5');
-  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
-  await page.getByRole('button', { name: 'Undo add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add couch to room' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
   await page.locator('.placed-items button').first().click();
   await editSize(page).getByLabel('Selected object width (m)', { exact: true }).fill('3');
   await editSize(page).getByLabel('Selected object height (m)', { exact: true }).fill('3');
   await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
-  await expect(page.getByText('Couch 1 is taller than the room.')).toBeVisible();
   await page.getByRole('button', { name: '2D', exact: true }).click();
   expect(await page.locator('.furniture.sofa').evaluate(el => el.style.width)).toBe('60%');
   const room = await saved(page);
@@ -42,13 +41,16 @@ test('search, customize, add, resize, undo and reopen independent objects', asyn
 test('mobile dimensions validate atomically, support feet, and restore defaults', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#furnish');
-  await newSize(page).getByLabel('New object width (m)', { exact: true }).fill('');
-  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
-  await expect(newSize(page).locator('[aria-invalid=true]')).toHaveCount(1);
-  await newSize(page).getByRole('button', { name: 'Use default size' }).click();
-  await newSize(page).getByRole('button', { name: 'Feet', exact: true }).click();
-  await newSize(page).getByLabel('New object width (ft)', { exact: true }).fill('5');
-  await newSize(page).getByRole('button', { name: /Add couch/ }).click();
+  await page.getByRole('button', { name: 'Add couch to room' }).click();
+  await editSize(page).getByLabel('Selected object width (m)', { exact: true }).fill('');
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
+  await expect(editSize(page).locator('[aria-invalid=true]')).toHaveCount(1);
+  // Nothing was applied, so the couch keeps its standard size (no size of its own is stored).
+  expect((await saved(page)).furniture[0].width).toBeUndefined();
+  await editSize(page).getByRole('button', { name: 'Use default size' }).click();
+  await editSize(page).getByRole('button', { name: 'Feet', exact: true }).click();
+  await editSize(page).getByLabel('Selected object width (ft)', { exact: true }).fill('5');
+  await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
   expect((await saved(page)).furniture[0].width).toBeCloseTo(1.524);
   await editSize(page).getByLabel('Selected object depth (ft)', { exact: true }).fill('-1');
   await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();

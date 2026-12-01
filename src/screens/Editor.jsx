@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { floorArea } from '../room/outline.js';
-import { furnitureLabels, getFurniture } from '../room/furniture.js';
+import { getFurniture } from '../room/furniture.js';
 import { formatArea, formatLength, formatSize } from '../room/units.js';
 import { canPlaceFurniture, placeFurnitureAt } from '../room/placement.js';
 import { DEFAULT_PLAN_OPACITY, WALLED_PLAN_OPACITY, planOpacity } from '../room/plan.js';
-import { normalizeRotation } from '../room/schema.js';
 import { useUnits } from '../components/Units';
-import FurniturePanel from '../components/FurniturePanel';
-import FurnitureFit from '../components/FurnitureFit';
+import FurniturePanel, { SelectedPiece } from '../components/FurniturePanel';
 import RoomPreview from '../components/RoomPreview';
 import Room3D from '../components/Room3D';
 
@@ -31,7 +29,6 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
   const furnishing = step === 'furnish';
   const [deleted, setDeleted] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
-  const [tool, setTool] = useState('move');
   const [flat, setFlat] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [draggingType, setDraggingType] = useState(null);
@@ -51,10 +48,6 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
     setSelectedId(item.id);
     setActionMessage(`${asset.name} placed where you dropped it.`);
   }
-  function rotateSelected(degrees) {
-    if (!selected) return;
-    transformItem(selected.id, { rotation: normalizeRotation(selected.rotation + degrees) });
-  }
   function deleteSelected() {
     if (!selected) return;
     setDeleted({ item: selected, index: room.furniture.indexOf(selected) });
@@ -71,12 +64,12 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
     setDeleted(null);
     setActionMessage('Object restored.');
   }
-  function focusCatalog() {
-    setTab('furniture');
+  // The selected piece's size fields, in the side panel.
+  function editSize() {
     requestAnimationFrame(() => {
-      const catalog = document.getElementById('furniture-catalog');
-      catalog?.scrollIntoView({ behavior: 'auto', block: 'center' });
-      document.getElementById('furniture-search')?.focus({ preventScroll: true });
+      const controls = document.getElementById('selected-object-controls');
+      controls?.scrollIntoView({ block: 'center' });
+      controls?.querySelector('input')?.focus({ preventScroll: true });
     });
   }
   // Tabs follow the usual keyboard pattern: arrow keys, Home and End move between them.
@@ -105,39 +98,27 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       <p><strong>Your plan isn’t sized yet.</strong> Enter your home’s width on the Your room step so furniture fits at true size.</p>
       <button className="secondary" onClick={() => navigate('upload')}>Set the size</button>
     </div>}
-    <FurnitureFit room={room}/>
     <div className="workspace">
+      <div className="workspace-main">
       <section className={`canvas-panel ${draggingType ? 'is-drop-ready' : ''}`}>
-        {furnishing && <div className="manipulation-toolbar" role="group" aria-label="Room interaction tool">
-          <button className="add-object-shortcut" onClick={focusCatalog}>+ Add object</button>
-          {['move', 'rotate', 'camera'].map(mode => <button key={mode} className="secondary" aria-pressed={tool === mode} onClick={() => setTool(mode)}>{mode === 'move' ? '↔ Move' : mode === 'rotate' ? '↻ Rotate' : '◎ Camera'}</button>)}
-          <small>{tool === 'move' ? 'Drag a piece to move it' : tool === 'rotate' ? 'Drag a piece left/right · Shift snaps to 15°' : 'Drag to orbit · Scroll to zoom'}</small>
-        </div>}
-        {furnishing && <div className="selection-toolbar">
-          <div className="selection-summary"><span className="eyebrow">SELECTED OBJECT</span><strong>{selected ? `${furnitureLabels(room.furniture).get(selected.id)} · ${Math.round(selected.rotation)}°` : 'Choose an object in your room'}</strong></div>
-          <div className="selection-actions">
-            <button className="secondary" disabled={!selected} onClick={() => { const controls = document.getElementById('selected-object-controls'); controls?.scrollIntoView({ block: 'center' }); controls?.querySelector('input')?.focus({ preventScroll: true }); }}>Edit size</button>
-            <button className="secondary" disabled={!selected} aria-label="Rotate selected object left 45 degrees" onClick={() => rotateSelected(-45)}>↶ Rotate left</button>
-            <button className="secondary" disabled={!selected} aria-label="Rotate selected object right 45 degrees" onClick={() => rotateSelected(45)}>↷ Rotate right</button>
-            <button className="danger-button" disabled={!selected} onClick={deleteSelected}>Delete object</button>
-          </div>
-          <div className="object-feedback"><span role="status">{actionMessage}</span>{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</div>
-        </div>}
         <div className="canvas-toolbar">
           <span>{draggingType ? <strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong> : room.name}</span>
           <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
         </div>
+        {furnishing && (actionMessage || deleted) && <p className="object-feedback" role="status">{actionMessage}{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</p>}
         {flat
-          ? <RoomPreview room={room} flat selectedId={selectedId} tool={tool} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
-          : <Room3D room={room} selectedId={selectedId} tool={tool} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>}
+          ? <RoomPreview room={room} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
+          : <Room3D room={room} selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>}
         <div className="canvas-foot"><span>↔ {formatSize(room.width, room.depth, unit)} · {formatLength(room.height, unit)} high</span><span>{formatArea(floorArea(room), unit)}</span></div>
       </section>
+      {furnishing && selected && <SelectedPiece room={room} item={selected} change={patch => transformItem(selected.id, patch)}/>}
+      </div>
       <aside className="panel controls">
         <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>
         {furnishing ? <>
           <div className="panel-tabs" role="tablist" aria-label="Design tools">{tabs.map(([id, label], index) => <button key={id} id={`tab-${id}`} role="tab" aria-selected={activeTab === id} aria-controls={`panel-${id}`} tabIndex={activeTab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={event => tabKeys(event, index)}>{label}</button>)}</div>
           <div className="tab-panel" role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-            {activeTab === 'furniture' && <FurniturePanel room={room} update={update} selectedId={selectedId} select={setSelectedId} onDelete={deleteSelected} onDragChange={setDraggingType}/>}
+            {activeTab === 'furniture' && <FurniturePanel room={room} update={update} selectedId={selectedId} select={setSelectedId} onDragChange={setDraggingType}/>}
             {activeTab === 'colors' && <>
               <h3>Colors</h3>
               <label>Wall color<input type="color" value={room.wallColor} onChange={event => update({ wallColor: event.target.value })}/></label>

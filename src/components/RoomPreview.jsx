@@ -1,13 +1,14 @@
 import { roomOutline } from '../room/outline.js';
 import { useRef } from 'react';
-import { moveFurniture, rotateFurniture } from '../room/manipulation.js';
+import { moveFurniture } from '../room/manipulation.js';
 import { furnitureAsset } from '../room/furniture.js';
 import { formatLength } from '../room/units.js';
 import FurnitureTopView from './FurnitureTopView';
+import RotateHandle from './RotateHandle';
 import { openingsInRoom, planLayout, planOpacity, showsPlan, wallFootprint, wallsInRoom } from '../room/plan.js';
 import { carriesFurniture, draggedFurniture } from './furnitureDrag';
 import { useUnits } from './Units';
-export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture }) {
+export default function RoomPreview({ room, flat = false, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture, onEditSize, onDelete }) {
   const { unit } = useUnits();
   const drag = useRef(null);
   const outline = roomOutline(room);
@@ -35,7 +36,7 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
   function move(event) {
     const start = drag.current;
     if (!start || event.pointerId !== start.pointerId) return;
-    const patch = tool === 'rotate' ? rotateFurniture(start.item, event.clientX - start.x, event.shiftKey) : moveFurniture(start.item, (event.clientX - start.x) / start.rect.width * 100, (event.clientY - start.y) / start.rect.height * 100);
+    const patch = moveFurniture(start.item, (event.clientX - start.x) / start.rect.width * 100, (event.clientY - start.y) / start.rect.height * 100);
     onTransform(start.item.id, patch);
   }
   function end(event, cancel = false) {
@@ -49,6 +50,22 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
   const windows = walls.length ? openingsInRoom(room).filter(opening => opening.kind === 'window') : [];
   // Rooms built from a floor plan take their shape from its walls; typed rooms can be L or U shaped.
   const shaped = Boolean(room.outline) && !walls.length;
+  // The rotate handle floats just above the selected piece, clear of it at any angle.
+  const handleFor = (() => {
+    const item = flat && onTransform && tool !== 'camera' ? room.furniture.find(piece => piece.id === selectedId) : null;
+    const asset = item && furnitureAsset(item);
+    if (!asset) return null;
+    const x = item.x + asset.width / room.width * 50;
+    const middle = item.y + asset.depth / room.depth * 50;
+    const reach = Math.hypot(asset.width, asset.depth) / 2 / room.depth * 100;
+    const center = () => {
+      const rect = scene.current.getBoundingClientRect();
+      return { x: rect.left + x / 100 * rect.width, y: rect.top + middle / 100 * rect.height };
+    };
+    // Near the top wall it sits below the piece instead.
+    const below = middle - reach < 6;
+    return { item, x, y: below ? middle + reach : middle - reach, below, center };
+  })();
   return <div className={`room-stage ${flat ? 'flat' : ''}`} aria-label={`${formatLength(room.width, unit)} by ${formatLength(room.depth, unit)} room preview${plan ? ', drawn over your floor plan' : ''}`} role={onSelect ? "group" : "img"} {...dropProps}>
     <div ref={scene} className={`room-scene ${shaped ? 'has-outline' : ''}`} style={{ '--wall': room.wallColor, '--floor': room.floorColor, aspectRatio: `${room.width} / ${room.depth}` }}>
       {shaped ? <svg className="outline-floor" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Room outline"><polygon points={points} fill={room.floorColor} stroke={room.wallColor} strokeWidth="6" vectorEffect="non-scaling-stroke"/>{flat && outline.map(([x, y], i) => <text key={i} x={x * 92 + 4} y={y * 92 + 4} textAnchor="middle" dominantBaseline="central">{i + 1}</text>)}</svg> : <><div className="wall wall-back"/><div className="wall wall-side"/><div className="room-floor"/></>}
@@ -57,6 +74,9 @@ export default function RoomPreview({ room, flat = false, selectedId, onSelect, 
       {!shaped && <div className="window"><i/><i/></div>}
       {/* Rugs first, so the furniture standing on them is drawn on top. */}
       {[...room.furniture].sort((p, q) => Number(Boolean(furnitureAsset(q)?.flat)) - Number(Boolean(furnitureAsset(p)?.flat))).map((item) => { const asset = furnitureAsset(item); return asset ? <div key={item.id} className={`furniture ${item.type} ${selectedId === item.id ? 'is-selected' : ''}`} onPointerDown={event => begin(event, item)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={`Select ${asset.name}`} aria-pressed={onSelect ? selectedId === item.id : undefined} onClick={() => onSelect?.(item.id)} onKeyDown={event => { if (onSelect && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onSelect(item.id); } }} style={{ width: `${asset.width / room.width * 100}%`, height: `${asset.depth / room.depth * 100}%`, left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotation}deg)` }}><FurnitureTopView type={item.type}/><small>{asset.name}</small></div> : null; })}
+      {handleFor && <div className={`rotate-handle-anchor is-2d${handleFor.below ? ' is-below' : ''}`} style={{ left: `${handleFor.x}%`, top: `${handleFor.y}%` }}>
+        <RotateHandle rotation={handleFor.item.rotation} center={handleFor.center} onPreview={degrees => onTransform(handleFor.item.id, { rotation: degrees })} onCommit={degrees => onTransform(handleFor.item.id, { rotation: degrees })} onEditSize={onEditSize} onDelete={onDelete}/>
+      </div>}
       <span className="dimension dimension-width">{formatLength(room.width, unit)}</span><span className="dimension dimension-depth">{formatLength(room.depth, unit)}</span>
     </div><span className="preview-caption">{flat ? '2D · Layout preview' : 'Illustrative room preview'}</span>
   </div>;

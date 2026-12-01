@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 
 const canvas = page => page.locator('.room-3d canvas');
-const tool = (page, name) => page.getByRole('group', { name: 'Room interaction tool' }).getByRole('button', { name });
+const piece = page => page.getByRole('group', { name: 'Selected piece' });
 async function savedRoom(page) {
   await page.getByRole('button', { name: 'Save space', exact: true }).click();
   return page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
@@ -40,10 +40,14 @@ test.beforeEach(async ({ page }) => {
 test('3D orbit, pan, wheel, zoom buttons and reset change the view without changing furniture', async ({ page }, testInfo) => {
   await addCouch(page);
   const original = (await savedRoom(page)).furniture;
-  await tool(page, 'Camera').click();
+  // Click empty space to deselect, then orbit by dragging empty space.
+  const rect = await canvas(page).boundingBox();
+  const empty = { x: rect.x + 40, y: rect.y + 40 };
+  await page.mouse.click(empty.x, empty.y);
+  await expect(piece(page)).toHaveCount(0);
   const point = await centerPoint(page);
   const initial = await canvas(page).screenshot();
-  await drag(page, point, 75, 15);
+  await drag(page, empty, 75, 15);
   expect((await canvas(page).screenshot()).equals(initial)).toBe(false);
   await page.getByRole('button', { name: 'Reset view' }).click();
   expect(await imageDifference(page, initial, await canvas(page).screenshot())).toBeLessThan(0.01);
@@ -62,7 +66,7 @@ test('3D orbit, pan, wheel, zoom buttons and reset change the view without chang
   await page.screenshot({ path: testInfo.outputPath('room-controls.png'), fullPage: true });
 });
 
-test('3D furniture dragging changes position and rotation, with Shift snapping', async ({ page }) => {
+test('3D furniture dragging moves a piece, and the handle above it turns it in place', async ({ page }) => {
   await addCouch(page);
   const before = (await savedRoom(page)).furniture[0];
   await drag(page, await centerPoint(page), 65, 15);
@@ -72,10 +76,9 @@ test('3D furniture dragging changes position and rotation, with Shift snapping',
   await page.getByRole('slider', { name: /Horizontal/ }).fill(String(before.x));
   await page.getByRole('slider', { name: /Vertical/ }).fill(String(before.y));
   const centered = (await savedRoom(page)).furniture[0];
-  await tool(page, 'Rotate').click();
-  await page.keyboard.down('Shift');
-  await drag(page, await centerPoint(page), 74, 0);
-  await page.keyboard.up('Shift');
+  const handle = piece(page);
+  await handle.getByRole('button', { name: 'Turn right 45°' }).click();
+  await handle.getByRole('button', { name: /Drag to rotate/ }).press('ArrowLeft');
   const rotated = (await savedRoom(page)).furniture[0];
   expect(rotated.rotation).toBe(30);
   expect(rotated.x).toBe(centered.x);
@@ -86,16 +89,15 @@ test('3D furniture dragging changes position and rotation, with Shift snapping',
 });
 
 test('placement, independent selection, rotation, deletion and undo persist across reload', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Delete object', exact: true })).toBeDisabled();
   await addCouch(page);
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await page.getByRole('slider', { name: /Horizontal/ }).fill('65');
-  await page.getByRole('button', { name: 'Rotate selected object right 45 degrees' }).click();
+  await piece(page).getByRole('button', { name: 'Turn right 45°' }).click();
   let room = await savedRoom(page);
   expect(room.furniture).toHaveLength(2);
   expect(room.furniture[0].rotation).toBe(0);
   expect(room.furniture[1]).toMatchObject({ x: 65, rotation: 45 });
-  await page.getByRole('button', { name: 'Delete object', exact: true }).first().click();
+  await piece(page).getByRole('button', { name: 'Delete piece' }).click();
   expect((await savedRoom(page)).furniture).toEqual([room.furniture[0]]);
   await page.getByRole('button', { name: 'Undo delete' }).click();
   expect((await savedRoom(page)).furniture).toEqual(room.furniture);
@@ -108,7 +110,7 @@ test('placement, independent selection, rotation, deletion and undo persist acro
   await expect(page.getByRole('slider', { name: /Horizontal/ })).toHaveValue('65');
 });
 
-test('canceled 3D drag restores the transform and camera mode preserves selection', async ({ page }) => {
+test('canceled 3D drag restores the transform', async ({ page }) => {
   await addCouch(page);
   const original = (await savedRoom(page)).furniture;
 
@@ -120,9 +122,6 @@ test('canceled 3D drag restores the transform and camera mode preserves selectio
   await canvas(page).dispatchEvent('pointercancel', { pointerId: 1 });
   await page.mouse.up();
   expect((await savedRoom(page)).furniture).toEqual(original);
-  await tool(page, 'Camera').click();
-  const rect = await canvas(page).boundingBox();
-  await page.mouse.click(rect.x + 20, rect.y + 20);
   await expect(page.getByRole('slider', { name: /Horizontal/ })).toBeVisible();
 });
 
@@ -157,12 +156,11 @@ test('all furniture types render and repeated edits keep the 3D view available',
   test.setTimeout(120000);
   const names = ['Couch', 'Sectional', 'Loveseat', 'Armchair', 'Coffee table', 'Side table', 'TV stand with TV', 'Bookshelf', 'Queen bed', 'Twin bed', 'Full bed', 'King bed', 'Nightstand', 'Dresser', 'Wardrobe', 'Table', 'Dining table for 6', 'Round table', 'Chair', 'Counter stool', 'Kitchen island', 'Refrigerator', 'Rug 8 x 10 ft', 'Floor lamp', 'Potted plant'];
   for (const name of names) {
-    await page.locator('#furniture-catalog').getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
-    await page.getByRole('button', { name: `+ Add ${name.toLowerCase()} to room`, exact: true }).click();
+    await page.getByRole('button', { name: `Add ${name.toLowerCase()} to room`, exact: true }).click();
   }
   expect((await savedRoom(page)).furniture).toHaveLength(names.length);
   for (let i = 0; i < 20; i++) {
-    await page.getByRole('button', { name: 'Rotate selected object right 45 degrees' }).click();
+    await piece(page).getByRole('button', { name: 'Turn right 45°' }).click();
   }
   await expect(canvas(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -188,4 +186,80 @@ test('2D drag ignores a second pointer and restores the item if capture is lost'
   await page.mouse.move(rect.x, rect.y);
   await page.mouse.up();
   expect((await savedRoom(page)).furniture).toEqual(original);
+});
+
+test('a two-finger swipe slides the 3D view sideways and forward, and pinching zooms', async ({ page }) => {
+  await addCouch(page);
+  const anchor = page.locator('.rotate-handle-anchor');
+  await expect(anchor).toBeVisible();
+  const at = async () => anchor.evaluate(element => ({ x: parseFloat(element.style.left), y: parseFloat(element.style.top) }));
+  const start = await at();
+  const point = await centerPoint(page);
+  await page.mouse.move(point.x, point.y);
+  // A trackpad swipe to the right: the view moves right, so the couch slides left on screen.
+  await canvas(page).dispatchEvent('wheel', { deltaX: 120, deltaY: 0, deltaMode: 0 });
+  await expect.poll(async () => (await at()).x).toBeLessThan(start.x - 40);
+  const sideways = await at();
+  expect(Math.abs(sideways.y - start.y)).toBeLessThan(25);
+  // Swiping down moves the view back toward you, so the couch slides up on screen. Trackpads send
+  // many small steps; a mouse wheel's big 120 notches zoom instead (checked below).
+  for (let i = 0; i < 3; i++) await canvas(page).dispatchEvent('wheel', { deltaX: 0, deltaY: 40, deltaMode: 0 });
+  await expect.poll(async () => (await at()).y).toBeLessThan(sideways.y - 20);
+  // A pinch (a wheel event with Ctrl) zooms instead, toward the view's center, where the couch's
+  // handle sits, so the picture changes but the handle stays put.
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await expect.poll(async () => (await at()).x).toBeCloseTo(start.x, 0);
+  const reset = await canvas(page).screenshot();
+  await canvas(page).dispatchEvent('wheel', { deltaX: 0, deltaY: -60, deltaMode: 0, ctrlKey: true });
+  await expect.poll(async () => (await canvas(page).screenshot()).equals(reset)).toBe(false);
+  expect(Math.abs((await at()).x - start.x)).toBeLessThan(5);
+  // A mouse wheel notch zooms too.
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await canvas(page).dispatchEvent('wheel', { deltaX: 0, deltaY: -120, deltaMode: 0 });
+  await expect.poll(async () => (await canvas(page).screenshot()).equals(reset)).toBe(false);
+  expect(Math.abs((await at()).x - start.x)).toBeLessThan(5);
+});
+
+test('the handle above a selected piece turns it 45° or by dragging, edits its size and deletes it, in 3D and 2D', async ({ page }) => {
+  await addCouch(page);
+  const handle = piece(page);
+  const rotation = page.getByRole('slider', { name: /Rotation/ });
+  await expect(handle).toBeVisible();
+  await handle.getByRole('button', { name: 'Turn right 45°' }).click();
+  await expect(rotation).toHaveValue('45');
+  await handle.getByRole('button', { name: 'Turn left 45°' }).click();
+  await handle.getByRole('button', { name: 'Turn left 45°' }).click();
+  await expect(rotation).toHaveValue('315');
+  // Press and drag the handle a quarter turn around the piece, with Shift to snap.
+  const grip = handle.getByRole('button', { name: /Drag to rotate/ });
+  const box = await grip.boundingBox();
+  const centre = await page.locator('.rotate-handle-anchor').evaluate(element => element.getBoundingClientRect());
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.keyboard.down('Shift');
+  const middleX = centre.x + centre.width / 2;
+  const below = box.y + box.height / 2 + 200;
+  await page.mouse.move(middleX + 200, below, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(rotation).not.toHaveValue('315');
+  expect(Number(await rotation.inputValue()) % 15).toBe(0);
+  expect((await savedRoom(page)).furniture[0].rotation % 15).toBe(0);
+  // The same handle floats above the piece in 2D.
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(handle).toBeVisible();
+  const before = (await savedRoom(page)).furniture[0].rotation;
+  await handle.getByRole('button', { name: 'Turn right 45°' }).click();
+  expect((await savedRoom(page)).furniture[0].rotation).toBe((before + 45) % 360);
+  // Arrow keys on the handle turn by 15°.
+  await handle.getByRole('button', { name: /Drag to rotate/ }).press('ArrowRight');
+  expect((await savedRoom(page)).furniture[0].rotation).toBe((before + 60) % 360);
+  // Edit size jumps to the piece's size fields; delete removes it, and it can be undone.
+  await handle.getByRole('button', { name: 'Edit size' }).click();
+  await expect(page.getByLabel('Selected object width (m)', { exact: true })).toBeFocused();
+  await handle.getByRole('button', { name: 'Delete piece' }).click();
+  await expect(page.getByRole('heading', { name: 'In your room · 0' })).toBeVisible();
+  await expect(handle).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo delete' }).click();
+  await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
 });
