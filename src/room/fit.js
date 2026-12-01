@@ -52,6 +52,8 @@ export function checkFurnitureFit(room) {
       warnings.push({ type: 'height', itemIds: [item.id] });
     }
     for (let other = index + 1; other < room.furniture.length; other++) {
+      // Rugs lie flat, so furniture standing on them doesn't overlap them.
+      if (furnitureAsset(item).flat || furnitureAsset(room.furniture[other]).flat) continue;
       if (overlaps(footprints[index], footprints[other])) {
         warnings.push({ type: 'overlap', itemIds: [item.id, room.furniture[other].id] });
       }

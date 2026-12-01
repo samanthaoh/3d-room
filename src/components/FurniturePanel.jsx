@@ -1,7 +1,7 @@
 import { canPlaceFurniture, placeFurniture } from '../room/placement.js';
 import { useState } from 'react';
 import ObjectDimensions from './ObjectDimensions';
-import { furnitureCatalog, furnitureLabels, getFurniture, furnitureAsset } from '../room/furniture.js';
+import { furnitureCatalog, furnitureLabels, furnitureRooms, getFurniture, furnitureAsset } from '../room/furniture.js';
 import { normalizeRotation } from '../room/schema.js';
 import { formatSize, formatLength } from '../room/units.js';
 import { useUnits } from './Units';
@@ -47,7 +47,10 @@ export default function FurniturePanel({ room, update, selectedId, select, onDel
   return <>
     <h3>Add an object</h3><p className="panel-instruction">Choose a piece, set its size, then add it. Each object can have its own dimensions. Or drag a catalog piece into the room at its default size.</p>
     <label className="catalog-search">1. Find an object<input id="furniture-search" type="search" placeholder="Search furniture…" value={query} onChange={event => setQuery(event.target.value)}/></label>
-    <div className="catalog" id="furniture-catalog" aria-label="Furniture catalog">{catalog.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} draggable={canPlaceFurniture(room, item.type)} onDragStart={event => startDrag(event, item.type)} onDragEnd={() => onDragChange?.(null)} onClick={() => { setType(item.type); setMessage(''); }}><span className="catalog-icon" aria-hidden="true"><FurnitureTopView type={item.type} fit/></span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
+    <div className="catalog-groups" id="furniture-catalog" aria-label="Furniture catalog">{furnitureRooms.map(name => [name, catalog.filter(item => item.room === name)]).filter(([, items]) => items.length).map(([name, items]) => <section key={name} className="catalog-group" aria-label={name}>
+      <h4>{name}</h4>
+      <div className="catalog">{items.map(item => <button className="secondary" key={item.type} aria-pressed={type === item.type} draggable={canPlaceFurniture(room, item.type)} onDragStart={event => startDrag(event, item.type)} onDragEnd={() => onDragChange?.(null)} onClick={() => { setType(item.type); setMessage(''); }}><span className="catalog-icon" aria-hidden="true"><FurnitureTopView type={item.type} fit/></span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
+    </section>)}</div>
     {!catalog.length && <div className="catalog-empty"><p>No objects match “{query}”.</p><button className="text-button" onClick={() => setQuery('')}>Clear search</button></div>}
     <div className="object-to-add"><div className="object-summary"><span aria-hidden="true">{asset.symbol}</span><div><strong>{asset.name}</strong><small>Customize before adding</small></div></div><ObjectDimensions key={type} value={asset} type={type} room={room} adding onApply={add}/></div>
     <div className="placement-feedback"><p className="placement-status" role="status">{message}</p>{lastAdded && room.furniture.some(item => item.id === lastAdded) && <><button className="text-button" onClick={() => document.querySelector('.canvas-panel')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>View in room ↑</button><button className="text-button" onClick={undoAdd}>Undo add</button></>}</div>

@@ -21,8 +21,8 @@ function PlanControls({ room, update, navigate }) {
     <h3>Your floor plan</h3>
     <label className="check-row"><input type="checkbox" checked={visible} onChange={event => update({ planOpacity: event.target.checked ? lastOpacity : 0 })}/>Show the plan picture on the floor</label>
     <label>Plan strength · {Math.round(shown * 100)}%<input type="range" min="10" max="100" step="5" value={Math.round(shown * 100)} disabled={!visible} onChange={event => { const value = Number(event.target.value) / 100; setLastOpacity(value); update({ planOpacity: value }); }}/></label>
-    <p className="notice">{room.planWalls?.items?.length ? `${room.planWalls.items.length} walls from your plan are built in 3D; the picture under them is a faint guide. ` : ''}{room.plan?.estimated ? 'Its size is estimated from the doorways. Measure one room on the Your room step for an exact fit.' : room.plan ? 'Your plan is to scale, from the room you measured.' : 'Your plan is squeezed into the room size. Measure one room on the Your room step to put it to scale.'}</p>
-    <button className="secondary" onClick={() => navigate('upload')}>{room.plan && !room.plan.estimated ? 'Adjust the outline or walls' : 'Measure one room'}</button>
+    <p className="notice">{room.planWalls?.items?.length ? `${room.planWalls.items.length} walls from your plan are built in 3D; the picture under them is a faint guide. ` : ''}{room.plan?.estimated ? 'Its size was worked out automatically from your plan.' : room.plan ? 'Its size is set from the width you entered.' : 'Your plan isn’t sized yet, so it’s squeezed into the room.'}</p>
+    <button className="secondary" onClick={() => navigate('upload')}>{room.plan ? 'Change the size or outline' : 'Set the size'}</button>
   </>;
 }
 
@@ -101,9 +101,9 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       {furnishing && <div className="editor-primary-actions"><button onClick={save}>Save space</button></div>}
     </div>
     <p className="editor-feedback" role="status">{notice}</p>
-    {room.referenceImage && (!room.plan || room.plan.estimated) && <div className="scale-banner">
-      <p><strong>{room.plan ? 'Not measured yet: sizes are estimated.' : 'Your plan isn’t to scale yet.'}</strong> {room.plan ? 'The size is a guess from your plan’s doorways. Measure one room for an exact fit. It takes two clicks and one number.' : 'It’s squeezed into the room size, so furniture won’t match it. Measure one room to fix it.'}</p>
-      <button className="secondary" onClick={() => navigate('upload')}>Measure one room</button>
+    {room.referenceImage && !room.plan && <div className="scale-banner">
+      <p><strong>Your plan isn’t sized yet.</strong> Enter your home’s width on the Your room step so furniture fits at true size.</p>
+      <button className="secondary" onClick={() => navigate('upload')}>Set the size</button>
     </div>}
     <FurnitureFit room={room}/>
     <div className="workspace">

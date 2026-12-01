@@ -54,3 +54,17 @@ test('placement rejects unknown and oversized pieces including height', () => {
     assert.throws(() => placeFurniture(room, type));
   }
 });
+
+test('a rug lies flat: furniture can stand on it without overlap warnings', () => {
+  const room = createRoom();
+  room.furniture.push(placeFurniture(room, 'rug'));
+  // The couch still goes to the center, on the rug, and nothing is flagged.
+  const couch = placeFurniture(room, 'sofa');
+  const transform = furnitureTransform(room, couch);
+  assert.ok(Math.abs(transform.x) < 1e-10 && Math.abs(transform.z) < 1e-10);
+  room.furniture.push(couch);
+  assert.deepEqual(checkFurnitureFit(room), []);
+  // Two couches in the same place still overlap.
+  room.furniture.push({ ...couch, id: 'second' });
+  assert.equal(checkFurnitureFit(room).filter(warning => warning.type === 'overlap').length, 1);
+});

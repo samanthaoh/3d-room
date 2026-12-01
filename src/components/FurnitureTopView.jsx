@@ -68,9 +68,87 @@ const drawings = {
   </>,
 };
 
+Object.assign(drawings, {
+  sectional: color => <>
+    <path d="M0 0 H264 V193 H170 V95 H0 Z" fill="#b7ae9c"/>
+    <rect x="0" y="0" width="264" height="18" rx="6" fill={color}/>
+    <rect x="0" y="0" width="16" height="95" rx="7" fill={color}/>
+    <rect x="248" y="0" width="16" height="193" rx="7" fill={color}/>
+    {[18, 88].map(x => <rect key={x} x={x} y="22" width="68" height="70" rx="6" fill="#d8d2c4" stroke={SHADE} strokeWidth="0.8"/>)}
+    <rect x="172" y="22" width="74" height="168" rx="6" fill="#d8d2c4" stroke={SHADE} strokeWidth="0.8"/>
+    <rect x="24" y="14" width="34" height="26" rx="7" fill={OAT} transform="rotate(-9 41 27)"/>
+  </>,
+  armchair: color => <>
+    <rect x="0" y="0" width="84" height="89" rx="9" fill={color}/>
+    <rect x="13" y="1" width="58" height="16" rx="6" fill="#e0c7ae"/>
+    <rect x="15" y="19" width="54" height="66" rx="6" fill="#e3ceb8" stroke={SHADE} strokeWidth="0.8"/>
+  </>,
+  coffeeTable: () => <>
+    <rect x="0.6" y="0.6" width="120.8" height="59.8" rx="2" fill={OAK} stroke={OAK_EDGE} strokeWidth="1.2"/>
+    <Grain width={122} height={61} count={5}/>
+    <rect x="17" y="21" width="26" height="19" rx="1" fill="#56636b"/>
+    <circle cx="92" cy="30" r="10" fill="#ede6d8" stroke="#d6cdbd" strokeWidth="1"/>
+  </>,
+  sideTable: () => <>
+    <rect x="0.6" y="0.6" width="49.8" height="49.8" rx="2" fill={OAK} stroke={OAK_EDGE} strokeWidth="1"/>
+    <Grain width={51} height={51} count={3}/>
+    <circle cx="33" cy="30" r="5" fill="#c98f6e"/>
+  </>,
+  tvStand: color => <>
+    <rect x="0.6" y="0.6" width="150.8" height="39.8" rx="1.5" fill={OAK} stroke={OAK_EDGE} strokeWidth="1"/>
+    <Grain width={152} height={41} count={3}/>
+    <rect x="14" y="13" width="124" height="4" rx="1" fill={color}/>
+    <rect x="59" y="10" width="34" height="14" rx="1.5" fill={color} opacity="0.85"/>
+  </>,
+  rug: color => <>
+    <rect x="0" y="0" width="244" height="305" fill={color}/>
+    <rect x="12" y="12" width="220" height="281" fill="none" stroke="#ece3d3" strokeWidth="10"/>
+    {[70, 122, 174].map(x => <line key={x} x1={x} x2={x} y1="32" y2="273" stroke="#c8b89d" strokeWidth="2" strokeDasharray="6 8"/>)}
+  </>,
+  floorLamp: color => <>
+    <circle cx="20.5" cy="20.5" r="20" fill={color} stroke="#d8d0c2" strokeWidth="1.2"/>
+    <circle cx="20.5" cy="20.5" r="15" fill="#fffaf0"/>
+    <circle cx="20.5" cy="20.5" r="2" fill="#3b3b3b"/>
+  </>,
+  nightstand: () => <>
+    <rect x="0.5" y="0.5" width="55" height="42" rx="1.5" fill={OAK} stroke={OAK_EDGE} strokeWidth="0.8"/>
+    <Grain width={56} height={43} count={3}/>
+    <circle cx="28" cy="40.5" r="1.4" fill={OAK_EDGE}/>
+  </>,
+  wardrobe: () => <>
+    <rect x="0.5" y="0.5" width="101" height="60" rx="1" fill={OAK} stroke={OAK_EDGE} strokeWidth="0.8"/>
+    <Grain width={102} height={61} count={4}/>
+    <rect x="1" y="57" width="100" height="3.5" fill={PAINTED}/>
+    <line x1="51" x2="51" y1="57" y2="61" stroke={OAK_EDGE} strokeWidth="0.8"/>
+  </>,
+  roundTable: () => <>
+    <circle cx="53.5" cy="53.5" r="52.8" fill={OAK} stroke={OAK_EDGE} strokeWidth="1.2"/>
+    {[30, 45, 60, 75].map(y => <path key={y} d={`M${53.5 - Math.sqrt(52 ** 2 - (y - 53.5) ** 2) + 4} ${y} Q 53.5 ${y + 2} ${53.5 + Math.sqrt(52 ** 2 - (y - 53.5) ** 2) - 4} ${y}`} fill="none" stroke={OAK_EDGE} strokeOpacity="0.28" strokeWidth="0.6"/>)}
+  </>,
+  barStool: () => <>
+    <circle cx="21.5" cy="21.5" r="18.5" fill={OAK} stroke={OAK_EDGE} strokeWidth="1"/>
+    <rect x="3" y="3" width="37" height="37" rx="4" fill="none" stroke={OAK_EDGE} strokeOpacity="0.5" strokeWidth="1.2"/>
+  </>,
+  kitchenIsland: color => <>
+    <rect x="0" y="0" width="122" height="61" rx="1.5" fill={color}/>
+    <rect x="0.6" y="0.6" width="120.8" height="59.8" rx="1.5" fill="#cfa77a" stroke={OAK_EDGE} strokeWidth="1"/>
+    {Array.from({ length: 11 }, (_, index) => <line key={index} x1={10 + index * 10.2} x2={10 + index * 10.2} y1="1" y2="60" stroke={OAK_EDGE} strokeOpacity="0.35" strokeWidth="0.8"/>)}
+  </>,
+  fridge: color => <>
+    <rect x="0.5" y="0.5" width="75" height="78" rx="3" fill={color} stroke="#9ea2a5" strokeWidth="1"/>
+    <rect x="3" y="70" width="70" height="7" rx="1.5" fill="#b4b8bb"/>
+    <rect x="8" y="77" width="22" height="2" fill="#4a4d50"/>
+  </>,
+});
+
+// Pieces drawn like another piece, stretched to their own size.
+const drawnAs = { loveseat: 'sofa', twinBed: 'bed', fullBed: 'bed', kingBed: 'bed', diningTable6: 'table' };
+
 export default function FurnitureTopView({ type, fit = false }) {
   const asset = getFurniture(type);
-  const draw = drawings[type];
+  const base = getFurniture(drawnAs[type] ?? type);
+  const draw = drawings[base?.type];
   if (!asset || !draw) return null;
-  return <svg viewBox={`0 0 ${asset.width * 100} ${asset.depth * 100}`} preserveAspectRatio={fit ? 'xMidYMid meet' : 'none'} aria-hidden="true" focusable="false">{draw(asset.color)}</svg>;
+  // Each drawing is in centimetres of its catalog size; the box around it sets the real size.
+  return <svg viewBox={`0 0 ${base.width * 100} ${base.depth * 100}`} preserveAspectRatio={fit ? 'xMidYMid meet' : 'none'} aria-hidden="true" focusable="false">{draw(asset.color)}</svg>;
 }

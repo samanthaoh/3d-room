@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { dimensionKeys, getFurniture, validFurnitureDimension } from '../room/furniture.js';
+import { dimensionKeys, getFurniture, validFurnitureDimension, MIN_FURNITURE_DIMENSION } from '../room/furniture.js';
 import { canPlaceFurniture, findOpenSpot } from '../room/placement.js';
 import { formatNumber, METRES_PER_FOOT, toUnit, UNITS } from '../room/units.js';
 import { useUnits } from './Units';
@@ -30,7 +30,7 @@ export default function ObjectDimensions({ value, type, room, adding = false, on
   const open = useMemo(() => !adding || (fits && findOpenSpot(room, type, { width, depth, height })), [adding, fits, room, type, width, depth, height]);
   function submit(event) {
     event.preventDefault();
-    const nextErrors = Object.fromEntries(dimensionKeys.filter(key => !validFurnitureDimension(dimensions[key])).map(key => [key, `Enter ${formatNumber(0.05, unit)}–${formatNumber(30, unit)} ${UNITS[unit].short}.`]));
+    const nextErrors = Object.fromEntries(dimensionKeys.filter(key => !validFurnitureDimension(dimensions[key])).map(key => [key, `Enter ${formatNumber(MIN_FURNITURE_DIMENSION, unit)}–${formatNumber(30, unit)} ${UNITS[unit].short}.`]));
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length || !fits) return;
     onApply(dimensions, Boolean(open));

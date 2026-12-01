@@ -154,11 +154,13 @@ test('all furniture types render and repeated edits keep the 3D view available',
   page.on('console', message => {
     if (/Too many active WebGL contexts/i.test(message.text())) errors.push(message.text());
   });
-  for (const name of ['Bed', 'Couch', 'Table', 'Chair', 'Dresser', 'Bookshelf', 'Potted plant']) {
-    await page.locator('#furniture-catalog').getByRole('button', { name: new RegExp('^' + name) }).click();
+  test.setTimeout(120000);
+  const names = ['Couch', 'Sectional', 'Loveseat', 'Armchair', 'Coffee table', 'Side table', 'TV stand with TV', 'Bookshelf', 'Queen bed', 'Twin bed', 'Full bed', 'King bed', 'Nightstand', 'Dresser', 'Wardrobe', 'Table', 'Dining table for 6', 'Round table', 'Chair', 'Counter stool', 'Kitchen island', 'Refrigerator', 'Rug 8 x 10 ft', 'Floor lamp', 'Potted plant'];
+  for (const name of names) {
+    await page.locator('#furniture-catalog').getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
     await page.getByRole('button', { name: `+ Add ${name.toLowerCase()} to room`, exact: true }).click();
   }
-  expect((await savedRoom(page)).furniture).toHaveLength(7);
+  expect((await savedRoom(page)).furniture).toHaveLength(names.length);
   for (let i = 0; i < 20; i++) {
     await page.getByRole('button', { name: 'Rotate selected object right 45 degrees' }).click();
   }

@@ -33,7 +33,7 @@ test('custom sizes allow smaller pieces and reject invalid saved dimensions', ()
   const room = { ...createRoom(), width: 1, depth: 1 };
   assert.equal(canPlaceFurniture(room, 'sofa'), false);
   assert.equal(canPlaceFurniture(room, 'sofa', { width: 0.8, depth: 0.5, height: 0.7 }), true);
-  for (const width of [0, -1, 0.049, 30.1, NaN, Infinity, '2', null]) {
+  for (const width of [0, -1, 0.009, 30.1, NaN, Infinity, '2', null]) {
     const item = { id: 'bad', type: 'sofa', x: 0, y: 0, rotation: 0, width };
     assert.equal(isRoom({ ...room, furniture: [item] }), false);
   }

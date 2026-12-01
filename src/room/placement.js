@@ -17,8 +17,10 @@ export function canPlaceFurniture(room, type, dimensions = {}) {
 export function findOpenSpot(room, type, dimensions = {}) {
   const asset = furnitureAsset({ type, ...dimensions });
   if (!asset || !dimensionKeys.every(key => validFurnitureDimension(asset[key])) || asset.width > room.width || asset.depth > room.depth || asset.height > room.height) return null;
-  // Existing furniture and the plan's walls are both in the way.
-  const existing = [...room.furniture.filter(item => getFurniture(item.type)).map(item => furnitureFootprint(room, item)), ...wallsInRoom(room).map(wallFootprint)];
+  // Existing furniture and the plan's walls are both in the way; rugs lie flat, so nothing is
+  // in a rug's way but walls, and a rug is in nobody's way.
+  const standing = asset.flat ? [] : room.furniture.filter(item => getFurniture(item.type) && !furnitureAsset(item).flat);
+  const existing = [...standing.map(item => furnitureFootprint(room, item)), ...wallsInRoom(room).map(wallFootprint)];
   const maxX = room.width - asset.width;
   const maxY = room.depth - asset.depth;
   const candidates = [{ x: maxX / 2, y: maxY / 2 }];

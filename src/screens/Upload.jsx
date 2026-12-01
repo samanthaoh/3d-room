@@ -15,8 +15,8 @@ const START_OPTIONS = [
 // What happens after an upload, so people know the whole path before they start.
 const PLAN_STEPS = [
   ['Upload your plan', 'A listing picture, screenshot, or PDF.'],
-  ['Measure one room', 'Click two walls and type how far apart they are.'],
-  ['Check the size', 'Make sure the outline sits on your outside walls.'],
+  ['We size it for you', 'Walls and real dimensions are found automatically.'],
+  ['Furnish it', 'Drag in furniture that fits at true size.'],
 ];
 
 // Step 1, Your room: start from a floor plan (measured and outlined) or from a typed room size.

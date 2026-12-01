@@ -87,8 +87,15 @@ test('doorways in inside walls and inside-wall thickness give a first estimate o
   const outer = [px(100, 107, 900, 107, 14), px(100, 693, 900, 693, 14), px(107, 100, 107, 700, 14), px(893, 100, 893, 300, 14), px(893, 380, 893, 700, 14)];
   const inner = [px(500, 114, 500, 330, 5), px(500, 362, 500, 686, 5)];
   const scale = estimateScale({ aspect: 0.8, items: [...outer, ...inner] }, 1000, 800);
-  const expected = Math.sqrt(DOORWAY_METRES / 32 * INTERIOR_WALL_METRES / 5);
-  assert.ok(Math.abs(scale - expected) < 1e-9);
+  // Doorways set the scale; drawn wall thickness varies too much between plans to blend in.
+  assert.ok(Math.abs(scale - DOORWAY_METRES / 32) < 1e-9);
+  // The narrower typical doorway counts, so a wide archway or double closet door doesn't
+  // shrink the home: three 32 px doorways and one 80 px opening still give 32 px.
+  const row = y => [px(114, y, 200, y, 5), px(232, y, 300, y, 5)];
+  const archway = [px(114, 600, 300, 600, 5), px(380, 600, 500, 600, 5)];
+  const doors = [...row(200), ...row(300), ...row(400), ...archway];
+  const wide = estimateScale({ aspect: 0.8, items: [...outer, ...doors] }, 1000, 800);
+  assert.ok(Math.abs(wide - DOORWAY_METRES / 32) < 1e-9);
   // Without any doorway, the inside-wall thickness alone gives the estimate.
   const solid = estimateScale({ aspect: 0.8, items: [...outer, px(500, 114, 500, 686, 5)] }, 1000, 800);
   assert.ok(Math.abs(solid - INTERIOR_WALL_METRES / 5) < 1e-9);

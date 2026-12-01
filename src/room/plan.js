@@ -104,18 +104,21 @@ export function outlineAroundWalls(planWalls, imageWidth, imageHeight) {
   return { left: Math.max(0, Math.min(...xs)), top: Math.max(0, Math.min(...ys)), right: Math.min(imageWidth, Math.max(...xs)), bottom: Math.min(imageHeight, Math.max(...ys)) };
 }
 
-// Two clues give a first estimate of a plan's true size before anyone confirms it:
-// - Doorways in inside walls: most interior doors are 28-32 in wide, so a doorway gap is taken
-//   as 0.75 m. Gaps in outside walls are skipped, because those are usually windows.
-// - Inside-wall thickness: a framed interior wall is about 4.5 in (0.11 m) thick.
-// When both are available and roughly agree, their geometric mean is used.
-export const DOORWAY_METRES = 0.75;
+// Two clues give the plan's true size before anyone types one:
+// - Doorways in inside walls. On real US apartment plans the drawn doorway gap is mostly
+//   30-32 in, so the narrower typical gap (the lower quartile) is taken as 0.775 m (30.5 in).
+//   Wider breaks are double closet doors and archways, so they don't set the scale. Gaps in
+//   outside walls are skipped, because those are usually windows.
+// - Inside-wall thickness, about 4.5 in (0.11 m). Plans draw walls anywhere from 2 to 6 in
+//   thick, so this is used only when a plan shows no doorways.
+// Checked against six real plans with printed room sizes (see docs/room-data.md).
+export const DOORWAY_METRES = 0.775;
 export const INTERIOR_WALL_METRES = 0.11;
 
 const median = values => { const sorted = [...values].sort((p, q) => p - q); return sorted[Math.floor(sorted.length / 2)]; };
 
-/** Metres per image pixel estimated from the plan's doorways and inside walls, or null. */
-export function estimateScale(planWalls, imageWidth, imageHeight) {
+/** The clues an estimate is made from: doorway gaps and the thinnest inside walls, in pixels. */
+export function scaleClues(planWalls, imageWidth, imageHeight) {
   const walls = (planWalls?.items ?? []).map(item => ({ a: [item.a[0] * imageWidth, item.a[1] * imageHeight], b: [item.b[0] * imageWidth, item.b[1] * imageHeight], thickness: item.t * imageWidth }));
   if (walls.length < 2) return null;
   const outline = outlineAroundWalls(planWalls, imageWidth, imageHeight);
@@ -146,10 +149,18 @@ export function estimateScale(planWalls, imageWidth, imageHeight) {
       if (gap >= 3 * thin && gap <= 15 * thin) gaps.push(gap);
     }
   }
-  const fromDoors = gaps.length ? DOORWAY_METRES / median(gaps) : null;
+  return { gaps, thin, outline };
+}
+
+/** Metres per image pixel estimated from the plan's doorways and inside walls, or null. */
+export function estimateScale(planWalls, imageWidth, imageHeight) {
+  const clues = scaleClues(planWalls, imageWidth, imageHeight);
+  if (!clues) return null;
+  const { gaps, thin, outline } = clues;
+  const sortedGaps = [...gaps].sort((p, q) => p - q);
+  const fromDoors = gaps.length ? DOORWAY_METRES / sortedGaps[Math.floor((sortedGaps.length - 1) / 4)] : null;
   const fromWalls = thin >= 2 ? INTERIOR_WALL_METRES / thin : null;
-  let metresPerPixel = fromDoors ?? fromWalls;
-  if (fromDoors && fromWalls && Math.max(fromDoors, fromWalls) / Math.min(fromDoors, fromWalls) < 1.6) metresPerPixel = Math.sqrt(fromDoors * fromWalls);
+  const metresPerPixel = fromDoors ?? fromWalls;
   if (!metresPerPixel) return null;
   const fits = pixels => pixels * metresPerPixel >= 1 && pixels * metresPerPixel <= 30;
   return fits(outline.right - outline.left) && fits(outline.bottom - outline.top) ? metresPerPixel : null;

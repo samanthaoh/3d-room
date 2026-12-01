@@ -85,7 +85,7 @@ test('furniture can be dragged from the catalog onto the 3D and 2D room', async 
   const catalog = page.locator('#furniture-catalog');
   const fit = page.getByRole('region', { name: 'Furniture fit checks' });
   // 3D: drop the bed on the middle of the view.
-  await catalog.getByRole('button', { name: /^Bed/ }).dragTo(page.locator('.room-3d canvas'));
+  await catalog.getByRole('button', { name: /^Queen bed/ }).dragTo(page.locator('.room-3d canvas'));
   await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
   await expect(page.getByText('Bed placed where you dropped it.')).toBeVisible();
   await expect(fit).toContainText('No boundary or overlap issues found.');

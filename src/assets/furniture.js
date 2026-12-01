@@ -272,7 +272,169 @@ function buildPlant(group, asset) {
   });
 }
 
-const builders = { sofa: buildSofa, bed: buildBed, table: buildTable, chair: buildChair, dresser: buildDresser, bookshelf: buildBookshelf, plant: buildPlant };
+// An L-shaped sectional: a three-seat sofa with a chaise on the right.
+function buildSectional(group, asset) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak(true);
+  const upholstery = materials.fabric(asset.color);
+  const oat = materials.fabric(OAT);
+  for (const [x, z] of [[-1.24, -0.88], [-1.24, -0.1], [1.24, -0.88], [1.24, 0.88], [0.5, 0.88]]) leg(x, z, 0.14, 0.022, 0.014, oak);
+  box(2.64, 0.2, 0.95, 0, 0.24, -0.49, upholstery, 0.03);
+  box(0.9, 0.2, 0.98, 0.87, 0.24, 0.475, upholstery, 0.03);
+  box(2.64, 0.5, 0.16, 0, 0.6, -0.885, upholstery, 0.05);
+  box(0.16, 0.48, 0.95, -1.24, 0.38, -0.49, upholstery, 0.06);
+  box(0.16, 0.48, 1.93, 1.24, 0.38, 0, upholstery, 0.06);
+  for (const x of [-0.8, -0.1]) box(0.68, 0.13, 0.7, x, 0.405, -0.43, upholstery, 0.05);
+  box(0.74, 0.13, 1.68, 0.8, 0.405, 0.07, upholstery, 0.05);
+  for (const x of [-0.8, -0.1, 0.8]) box(0.66, 0.4, 0.17, x, 0.56, -0.74, upholstery, 0.07, [-0.12, 0, 0]);
+  box(0.4, 0.38, 0.12, -1.0, 0.6, -0.6, oat, 0.06, [-0.28, 0.12, 0.16]);
+}
+
+function buildArmchair(group, asset) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak(true);
+  const upholstery = materials.fabric(asset.color);
+  for (const x of [-0.36, 0.36]) for (const z of [-0.36, 0.36]) leg(x, z, 0.14, 0.02, 0.013, oak);
+  box(0.84, 0.2, 0.89, 0, 0.24, 0, upholstery, 0.03);
+  for (const side of [-1, 1]) box(0.15, 0.46, 0.89, side * 0.345, 0.37, 0, upholstery, 0.06);
+  box(0.84, 0.5, 0.15, 0, 0.59, -0.37, upholstery, 0.05);
+  box(0.54, 0.13, 0.64, 0, 0.405, 0.08, upholstery, 0.05);
+  box(0.52, 0.38, 0.16, 0, 0.56, -0.24, upholstery, 0.07, [-0.12, 0, 0]);
+}
+
+function buildCoffeeTable(group) {
+  const { box, leg } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  box(1.22, 0.04, 0.61, 0, 0.44, 0, oak, 0.01);
+  box(1.1, 0.02, 0.49, 0, 0.12, 0, oak, 0.004);
+  for (const x of [-0.56, 0.56]) for (const z of [-0.25, 0.25]) leg(x, z, 0.42, 0.022, 0.016, oakUp);
+  // A short stack of books and a small bowl on top.
+  for (const [index, color] of ['#56636b', '#d9cfbb', '#c98f6e'].entries()) box(0.26 - index * 0.02, 0.03, 0.19, -0.3, 0.475 + index * 0.03, 0.02, materials.paint(color), 0.003);
+  const bowl = new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.09, 0.03], [0.1, 0.06], [0.092, 0.06], [0.08, 0.035], [0, 0.012]].map(([r, y]) => new THREE.Vector2(r, y)), 28);
+  builder(group).add(bowl, materials.ceramic('#ede6d8'), 0.28, 0.46, 0);
+}
+
+function buildSideTable(group) {
+  const { box, leg, add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  box(0.51, 0.03, 0.51, 0, 0.595, 0, oak, 0.008);
+  box(0.45, 0.02, 0.45, 0, 0.18, 0, oak, 0.004);
+  for (const x of [-0.22, 0.22]) for (const z of [-0.22, 0.22]) leg(x, z, 0.58, 0.016, 0.012, oakUp);
+  const vase = new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.05, 0.05], [0.03, 0.12], [0.032, 0.14], [0, 0.14]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  add(vase, materials.ceramic('#c98f6e'), 0.08, 0.61, 0.05);
+}
+
+function buildTvStand(group) {
+  const { box, leg, add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const screen = new THREE.MeshStandardMaterial({ color: '#15181b', roughness: 0.25, metalness: 0.3 });
+  for (const x of [-0.7, 0.7]) for (const z of [-0.16, 0.16]) leg(x, z, 0.1, 0.018, 0.013, oakUp);
+  box(1.52, 0.46, 0.41, 0, 0.33, 0, oak, 0.008);
+  for (const x of [-0.38, 0.38]) {
+    box(0.72, 0.4, 0.015, x, 0.33, 0.207, materials.paint('#e8e2d6'), 0.004);
+    add(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 10), oakUp, x + (x < 0 ? 0.3 : -0.3), 0.33, 0.22);
+  }
+  // A 55 in TV on its stand.
+  box(0.34, 0.015, 0.2, 0, 0.567, -0.04, screen, 0.004);
+  box(0.06, 0.06, 0.04, 0, 0.6, -0.06, screen, 0.004);
+  box(1.23, 0.71, 0.035, 0, 0.955, -0.06, screen, 0.006);
+}
+
+function buildRug(group, asset) {
+  const { box } = builder(group);
+  box(2.44, 0.008, 3.05, 0, 0.004, 0, materials.fabric(asset.color), 0);
+  box(2.2, 0.009, 2.81, 0, 0.0045, 0, materials.fabric('#ece3d3'), 0);
+  box(1.96, 0.01, 2.57, 0, 0.005, 0, materials.fabric(asset.color), 0);
+}
+
+function buildFloorLamp(group, asset) {
+  const { add } = builder(group);
+  const metal = materials.metal('#3b3b3b');
+  add(new THREE.CylinderGeometry(0.14, 0.15, 0.03, 32), metal, 0, 0.015, 0);
+  add(new THREE.CylinderGeometry(0.011, 0.011, 1.34, 12), metal, 0, 0.7, 0);
+  const shade = new THREE.MeshStandardMaterial({ color: asset.color, roughness: 0.9, side: THREE.DoubleSide, emissive: '#fff4dd', emissiveIntensity: 0.25 });
+  add(new THREE.CylinderGeometry(0.165, 0.205, 0.3, 40, 1, true), shade, 0, 1.48, 0);
+}
+
+function buildNightstand(group) {
+  const { box, leg, add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const body = materials.paint(PAINTED);
+  for (const x of [-0.24, 0.24]) for (const z of [-0.17, 0.17]) leg(x, z, 0.16, 0.016, 0.012, oakUp);
+  box(0.56, 0.45, 0.41, 0, 0.385, -0.01, body, 0.01);
+  box(0.56, 0.03, 0.43, 0, 0.625, 0, oak, 0.006);
+  box(0.5, 0.17, 0.015, 0, 0.5, 0.2, oak, 0.004);
+  add(new THREE.CylinderGeometry(0.014, 0.012, 0.02, 14), oakUp, 0, 0.52, 0.215, [Math.PI / 2, 0, 0]);
+}
+
+function buildWardrobe(group) {
+  const { box, add } = builder(group);
+  const oak = materials.oak(true);
+  const body = materials.paint(PAINTED);
+  box(1.0, 0.06, 0.57, 0, 0.03, -0.01, oak, 0.004);
+  box(1.02, 1.9, 0.6, 0, 1.01, 0, body, 0.01);
+  box(1.02, 0.04, 0.61, 0, 1.98, 0, oak, 0.006);
+  for (const x of [-0.252, 0.252]) {
+    box(0.49, 1.84, 0.015, x, 1.01, 0.305, body, 0.004);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 10), oak, x + (x < 0 ? 0.21 : -0.21), 1.1, 0.325);
+  }
+}
+
+function buildRoundTable(group) {
+  const { add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  add(new THREE.CylinderGeometry(0.535, 0.535, 0.035, 56), oak, 0, 0.7425, 0);
+  add(new THREE.CylinderGeometry(0.05, 0.07, 0.68, 20), oakUp, 0, 0.385, 0);
+  add(new THREE.CylinderGeometry(0.26, 0.28, 0.045, 40), oak, 0, 0.0225, 0);
+}
+
+function buildBarStool(group) {
+  const { leg, add, rail } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  add(new THREE.CylinderGeometry(0.19, 0.18, 0.05, 36), oak, 0, 0.635, 0);
+  for (const [x, z] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) leg(x, z, 0.61, 0.016, 0.013, oakUp);
+  for (const [from, to] of [[[-0.15, -0.15], [0.15, -0.15]], [[0.15, -0.15], [0.15, 0.15]], [[0.15, 0.15], [-0.15, 0.15]], [[-0.15, 0.15], [-0.15, -0.15]]]) rail(from, to, 0.24, 0.009, oak);
+}
+
+function buildKitchenIsland(group, asset) {
+  const { box, leg, add } = builder(group);
+  const oak = materials.oak();
+  const oakUp = materials.oak(true);
+  const body = materials.paint(asset.color);
+  for (const x of [-0.56, 0.56]) for (const z of [-0.25, 0.25]) leg(x, z, 0.08, 0.025, 0.025, materials.metal('#3b3b3b'));
+  box(1.14, 0.78, 0.55, 0, 0.47, 0, body, 0.008);
+  box(1.22, 0.05, 0.61, 0, 0.885, 0, oak, 0.008);
+  for (const x of [-0.29, 0.29]) {
+    box(0.54, 0.72, 0.015, x, 0.47, 0.28, body, 0.004);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 10), oakUp, x + (x < 0 ? 0.22 : -0.22), 0.72, 0.3);
+  }
+}
+
+function buildFridge(group, asset) {
+  const { box, add } = builder(group);
+  const steel = materials.metal(asset.color);
+  const dark = materials.metal('#4a4d50');
+  box(0.76, 1.69, 0.72, 0, 0.865, -0.035, steel, 0.02);
+  box(0.74, 1.08, 0.04, 0, 1.18, 0.345, steel, 0.015);
+  box(0.74, 0.55, 0.04, 0, 0.335, 0.345, steel, 0.015);
+  box(0.76, 0.04, 0.7, 0, 0.02, -0.03, dark, 0.004);
+  // A long bar on the fridge door and a crosswise one on the freezer drawer.
+  add(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 12), dark, -0.3, 1.2, 0.385);
+  add(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 12), dark, 0, 0.5, 0.385, [0, 0, Math.PI / 2]);
+}
+
+const builders = {
+  sofa: buildSofa, loveseat: buildSofa, sectional: buildSectional, armchair: buildArmchair, coffeeTable: buildCoffeeTable, sideTable: buildSideTable, tvStand: buildTvStand,
+  bed: buildBed, twinBed: buildBed, fullBed: buildBed, kingBed: buildBed, nightstand: buildNightstand, dresser: buildDresser, wardrobe: buildWardrobe, bookshelf: buildBookshelf,
+  table: buildTable, diningTable6: buildTable, roundTable: buildRoundTable, chair: buildChair, barStool: buildBarStool, kitchenIsland: buildKitchenIsland, fridge: buildFridge,
+  rug: buildRug, floorLamp: buildFloorLamp, plant: buildPlant,
+};
 
 export function createFurnitureModel(type, dimensions = {}) {
   const asset = furnitureAsset({ ...dimensions, type });
