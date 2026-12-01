@@ -2,7 +2,8 @@
 //
 // room.plan (optional) places the plan image once a wall has been measured:
 //   widthM  the image's full width in metres
-//   aspect  the image's height divided by its width
+//   aspect  the placed plan's height divided by its width
+//   imageAspect  original image aspect, when manual resizing stretches the two axes differently
 //   x, y    the image's top-left corner, in metres from the room's back-left corner
 //   estimated  true while the scale is only a guess from the plan's doorways
 // Without it the plan is fitted inside the room and keeps its shape.
@@ -37,12 +38,12 @@ export function scaleFromWall(start, end, metres) {
 }
 
 /** Room width, length and plan placement from an outline drawn over the plan, in image pixels. */
-export function roomFromOutline({ imageWidth, imageHeight, metresPerPixel, outline, estimated = false }) {
+export function roomFromOutline({ imageWidth, imageHeight, metresPerPixel, metresPerPixelY = metresPerPixel, outline, estimated = false }) {
   const centimetres = value => Math.round(value * 100) / 100;
   return {
     width: centimetres((outline.right - outline.left) * metresPerPixel),
-    depth: centimetres((outline.bottom - outline.top) * metresPerPixel),
-    plan: { widthM: imageWidth * metresPerPixel, aspect: imageHeight / imageWidth, x: -outline.left * metresPerPixel, y: -outline.top * metresPerPixel, ...(estimated ? { estimated: true } : {}) },
+    depth: centimetres((outline.bottom - outline.top) * metresPerPixelY),
+    plan: { widthM: imageWidth * metresPerPixel, aspect: imageHeight / imageWidth * metresPerPixelY / metresPerPixel, ...(metresPerPixelY !== metresPerPixel ? { imageAspect: imageHeight / imageWidth } : {}), x: -outline.left * metresPerPixel, y: -outline.top * metresPerPixelY, ...(estimated ? { estimated: true } : {}) },
   };
 }
 
@@ -50,9 +51,10 @@ export function roomFromOutline({ imageWidth, imageHeight, metresPerPixel, outli
 export function outlineFromRoom(room, imageWidth) {
   if (!room.plan || !imageWidth) return null;
   const metresPerPixel = room.plan.widthM / imageWidth;
+  const metresPerPixelY = metresPerPixel * room.plan.aspect / (room.plan.imageAspect ?? room.plan.aspect);
   const left = -room.plan.x / metresPerPixel;
-  const top = -room.plan.y / metresPerPixel;
-  return { metresPerPixel, outline: { left, top, right: left + room.width / metresPerPixel, bottom: top + room.depth / metresPerPixel } };
+  const top = -room.plan.y / metresPerPixelY;
+  return { metresPerPixel, metresPerPixelY, outline: { left, top, right: left + room.width / metresPerPixel, bottom: top + room.depth / metresPerPixelY } };
 }
 
 /** A starting outline once the scale is known: the whole plan when it is a sensible room size, otherwise a centered 5 × 4 m. */
@@ -83,7 +85,12 @@ export function wallsInRoom(room) {
   return room.planWalls.items.map(({ a, b, t }) => ({
     a: [box.left + a[0] * box.width, box.top + a[1] * box.height],
     b: [box.left + b[0] * box.width, box.top + b[1] * box.height],
-    thickness: Math.max(0.04, t * box.width),
+    thickness: (() => {
+      const dx = b[0] - a[0], dy = (b[1] - a[1]) * room.planWalls.aspect;
+      const stretchY = box.height / (box.width * room.planWalls.aspect);
+      // Perpendicular thickness under independent horizontal/vertical scaling.
+      return Math.max(0.04, t * box.width * stretchY * (Math.hypot(dx, dy) / (Math.hypot(dx, dy * stretchY) || 1)));
+    })(),
   }));
 }
 

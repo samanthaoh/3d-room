@@ -1,3 +1,4 @@
+import RoomNavigator from '../components/RoomNavigator';
 import { labelIsFocus, roomFocusSpots } from '../room/focusSpots.js';
 import RoomNaming from '../components/RoomNaming';
 import { readSpaceEvidence } from '../room/readPlan.js';
@@ -163,12 +164,13 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
           <span>{draggingType ? <strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong> : focusedRoom ? regionName(room, focusedRoom) : room.name}</span>
           <div className="canvas-view-controls">
             {furnishing && room.referenceImage && <button className="secondary wall-toggle" onClick={() => setNamingRooms(true)}>Name rooms on plan</button>}
-            {furnishing && !flat && <label className="room-focus-picker">Focus <select aria-label="Focus on room" disabled={needsLabels && !focusAreas.regions.some(area => area.sourceLabelId) && !labelStatus.startsWith('Could not')} value={focusedRoom?.id ?? ''} onChange={event => { setFocus(event.target.value === '' ? null : { geometryKey, id: event.target.value }); setSelectedId(null); }}><option value="">All rooms</option>{focusAreas.regions.map(area => <option key={area.id} value={area.id} disabled={needsLabels && !area.sourceLabelId}>{regionName(room, area)}</option>)}</select></label>}
+
             {furnishing && focusedRoom && <button className="secondary wall-toggle" onClick={() => setFocus(null)}>All rooms</button>}
             {furnishing && !flat && <button className="secondary wall-toggle" aria-pressed={showWalls} onClick={() => setShowWalls(value => !value)}>Walls {showWalls ? 'on' : 'off'}</button>}
             <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
           </div>
         </div>
+        {furnishing && !flat && <RoomNavigator room={room} rooms={focusAreas.regions} focusedRoom={focusedRoom} onFocus={id => { setFocus(id === '' ? null : { geometryKey, id }); setSelectedId(null); }} update={update} reading={needsLabels && !labelStatus.startsWith('Could not')}/>}
         {furnishing && (actionMessage || deleted) && <p className="object-feedback" role="status">{actionMessage}{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</p>}
         {flat
           ? <RoomPreview room={room} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>

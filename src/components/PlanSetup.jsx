@@ -164,7 +164,7 @@ export default function PlanSetup({ room, update, onDone }) {
     if (sizeBy === 'area') {
       const area = parseArea(widthDraft, unit);
       if (!area) { setError(`Type your home’s floor area, like ${areaExample}.`); widthInput.current?.focus(); return; }
-      scale = Math.sqrt(area * OUTLINE_PER_LISTED_AREA / ((box.right - box.left) * (box.bottom - box.top)));
+      scale = Math.sqrt(area * OUTLINE_PER_LISTED_AREA / ((box.right - box.left) * (box.bottom - box.top) * (saved?.metresPerPixelY / saved?.metresPerPixel || 1)));
     } else {
       const metres = parseLength(widthDraft, unit);
       if (!metres) { setError(`Type your home’s width, like ${example}.`); widthInput.current?.focus(); return; }
@@ -180,15 +180,17 @@ export default function PlanSetup({ room, update, onDone }) {
   function constrain(next, scale) {
     const min = MIN_METRES / scale;
     const max = MAX_METRES / scale;
+    const scaleY = scale * (saved?.metresPerPixelY / saved?.metresPerPixel || 1);
+    const minY = MIN_METRES / scaleY, maxY = MAX_METRES / scaleY;
     const left = Math.max(0, Math.min(next.left, size.width - min));
-    const top = Math.max(0, Math.min(next.top, size.height - min));
+    const top = Math.max(0, Math.min(next.top, size.height - minY));
     const right = Math.min(size.width, Math.max(next.right, left + min), left + max);
-    const bottom = Math.min(size.height, Math.max(next.bottom, top + min), top + max);
+    const bottom = Math.min(size.height, Math.max(next.bottom, top + minY), top + maxY);
     return { left, top, right, bottom };
   }
   // `from` says where the size came from: 'estimate', 'labels', 'width' or 'area'.
   function commit(next, scale = metresPerPixel, estimated = Boolean(room.plan?.estimated), from = room.plan?.from) {
-    const result = roomFromOutline({ imageWidth: size.width, imageHeight: size.height, metresPerPixel: scale, outline: constrain(next, scale), estimated });
+    const result = roomFromOutline({ imageWidth: size.width, imageHeight: size.height, metresPerPixel: scale, metresPerPixelY: scale * (saved?.metresPerPixelY / saved?.metresPerPixel || 1), outline: constrain(next, scale), estimated });
     if ([result.width, result.depth].some(value => value < MIN_METRES || value > MAX_METRES)) {
       setError(`That makes your home smaller than ${limitsIn(unit).min} or larger than ${limitsIn(unit).max} ${UNITS[unit].long} across. Check the width you typed.`);
       return false;
@@ -292,7 +294,7 @@ export default function PlanSetup({ room, update, onDone }) {
   }
 
   const widthM = outline && metresPerPixel ? (outline.right - outline.left) * metresPerPixel : room.width;
-  const depthM = outline && metresPerPixel ? (outline.bottom - outline.top) * metresPerPixel : room.depth;
+  const depthM = outline && metresPerPixel ? (outline.bottom - outline.top) * (saved?.metresPerPixelY ?? metresPerPixel) : room.depth;
   const area = widthM * depthM;
   const corners = outline ? [['nw', outline.left, outline.top], ['ne', outline.right, outline.top], ['se', outline.right, outline.bottom], ['sw', outline.left, outline.bottom]] : [];
   const cornerNames = { nw: 'back-left', ne: 'back-right', se: 'front-right', sw: 'front-left' };
@@ -302,6 +304,7 @@ export default function PlanSetup({ room, update, onDone }) {
     : mode === 'walls' ? (drawing ? (drawingFrom ? 'Click where the wall ends' : 'Click where the new wall starts') : 'Click a wall to select it')
     : null;
   const sizedFrom = {
+    dimensions: 'Set from your room width and length.',
     labels: 'Read from the room sizes printed on your plan.',
     estimate: 'Estimated from your plan’s doorways.',
     width: 'Set from the width you entered.',

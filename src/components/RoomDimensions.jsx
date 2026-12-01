@@ -1,6 +1,7 @@
+import { resizeRoom } from '../room/resize.js';
 import RoomOutline from './RoomOutline';
 import { floorArea } from '../room/outline.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { parseDimensions, roomPresets } from '../room/dimensions.js';
 import { formatArea, formatNumber, formatSize, limitsIn, looksLikeFeet, toMetres, UNITS } from '../room/units.js';
 import { useUnits } from './Units';
@@ -37,13 +38,33 @@ export default function RoomDimensions({ room, update }) {
   const [message, setMessage] = useState('');
   // Values typed in metres that look like feet, kept so they can be re-read as feet.
   const [feetCheck, setFeetCheck] = useState(null);
+  const [applying, setApplying] = useState(false);
+  const request = useRef(0);
+  useEffect(() => () => { request.current += 1; }, []);
   // Compare in the units shown, so rounding (2.7 m shows as 8.9 ft) never counts as an edit.
   const unchanged = key => draft[key].trim() !== '' && Number(draft[key]) === Number(formatNumber(room[key], unit));
   const dirty = !KEYS.every(unchanged);
   const { min, max } = limitsIn(unit);
 
-  function applyMetres(dimensions, displayUnit = unit) {
-    update(dimensions);
+  async function applyMetres(dimensions, displayUnit = unit) {
+    const current = ++request.current;
+    let aspect = room.planWalls?.aspect ?? room.roomLabels?.find(label => label.aspect)?.aspect;
+    try {
+      if (room.referenceImage && !room.plan && !aspect && (dimensions.width !== room.width || dimensions.depth !== room.depth)) {
+        setApplying(true);
+        const image = new Image();
+        image.src = room.referenceImage;
+        await image.decode();
+        aspect = image.naturalHeight / image.naturalWidth;
+      }
+      if (current !== request.current) return;
+      update(resizeRoom(room, dimensions, aspect));
+    } catch {
+      if (current === request.current) setMessage('The floor plan could not be read. Try loading it again before resizing.');
+      return;
+    } finally {
+      if (current === request.current) setApplying(false);
+    }
     setDraft(draftFrom(dimensions, displayUnit));
     setErrors({});
     setMessage(`Room updated to ${formatSize(dimensions.width, dimensions.depth, displayUnit)}.`);
@@ -82,7 +103,7 @@ export default function RoomDimensions({ room, update }) {
 
   return <>
     <h3>Start with a room size</h3>
-    <div className="room-presets">{roomPresets.map(preset => <button type="button" className="secondary" key={preset.id} aria-pressed={!dirty && KEYS.every(key => room[key] === preset[key])} onClick={() => { setFeetCheck(null); applyMetres({ width: preset.width, depth: preset.depth, height: preset.height }); }}><strong>{preset.name}</strong><small>{formatSize(preset.width, preset.depth, unit)}</small></button>)}</div>
+    <div className="room-presets">{roomPresets.map(preset => <button type="button" className="secondary" disabled={applying} key={preset.id} aria-pressed={!dirty && KEYS.every(key => room[key] === preset[key])} onClick={() => { setFeetCheck(null); applyMetres({ width: preset.width, depth: preset.depth, height: preset.height }); }}><strong>{preset.name}</strong><small>{formatSize(preset.width, preset.depth, unit)}</small></button>)}</div>
     <form className="dimension-form" noValidate onSubmit={event => { event.preventDefault(); apply(draft); }}>
       <div className="dimension-form-heading">
         <h3>Or use your measurements</h3>
@@ -93,7 +114,7 @@ export default function RoomDimensions({ room, update }) {
       <MeasureHelp unit={unit}/>
       <p className="dimension-hint" id="dimension-hint">{unit === 'imperial' ? `Type feet, like 12.5, or feet and inches, like 12' 6".` : 'Type metres, like 3.8.'} From {min} to {max} {UNITS[unit].long}. For L or U shapes, width and length are the overall size.</p>
       {[['width', 'Width'], ['depth', 'Length'], ['height', 'Wall height']].map(([key, label]) => <label key={key} htmlFor={`room-${key}`}>{label} ({UNITS[unit].short})<input id={`room-${key}`} type="text" inputMode={unit === 'imperial' ? 'text' : 'decimal'} autoComplete="off" value={draft[key]} aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `error-${key}` : 'dimension-hint'} onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setErrors({ ...errors, [key]: undefined }); setMessage(''); setFeetCheck(null); }}/>{errors[key] && <span id={`error-${key}`} className="error">{errors[key]}</span>}</label>)}
-      <button type="submit">Apply dimensions</button>
+      <button type="submit" disabled={applying}>{applying ? 'Resizing floor plan…' : 'Apply dimensions'}</button>
       {dirty && <small className="dimension-pending">Measurements have not been applied yet.</small>}
       <p role="status" className="dimension-message">{message}</p>
       {feetCheck && <div className="unit-check" role="status">
@@ -103,6 +124,6 @@ export default function RoomDimensions({ room, update }) {
     </form>
     <RoomOutline key={`${room.id}/${room.width}/${room.depth}`} room={room} update={update}/>
     <div className="room-area"><span>Floor area</span><strong>{formatArea(floorArea(room), unit, 2)}</strong></div>
-    <p className="notice">Have a floor plan? Choose <b>Floor plan</b> above. You measure one room and the whole home is sized for you. Furniture keeps its size when you resize the room, so check the layout afterward.</p>
+    <p className="notice">Have a floor plan? Choose <b>Floor plan</b> above. You measure one room and the whole home is sized for you. The floor plan and its walls resize with the room. Furniture keeps its real size, so check the layout afterward.</p>
   </>;
 }

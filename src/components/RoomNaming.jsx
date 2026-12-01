@@ -38,7 +38,10 @@ export default function RoomNaming({ room, areas, update, close }) {
     const area = areaAt(label.x, label.y);
     const patch = { roomLabels: [...labels.filter(item => item.id !== label.id), label] };
     // Only confidently separated rooms share their name with the 3D picker.
-    if (area?.kind === 'room') patch.roomNames = { ...room.roomNames, [area.key]: name };
+    if (area?.kind === 'room') {
+      patch.roomNames = { ...room.roomNames, [area.key]: name };
+      if (room.roomGroups?.[area.key] && !room.roomGroups?.[`label:${label.id}`]) patch.roomGroups = { ...room.roomGroups, [`label:${label.id}`]: room.roomGroups[area.key] };
+    }
     update(patch);
     setDraft(null);
     setError('');
