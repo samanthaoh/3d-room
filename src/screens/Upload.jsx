@@ -29,7 +29,7 @@ export default function Upload({ room, update, navigate, openSample, startMode =
     request.current += 1;
     setProcessing(false);
     setError('');
-    update({ referenceImage: null, source: 'Demo layout', plan: undefined, planWalls: undefined, planOpacity: undefined });
+    update({ referenceImage: null, source: 'Demo layout', plan: undefined, planWalls: undefined, spaceEvidence: undefined, roomLabels: undefined, planOpacity: undefined });
   }
   async function choose(files) {
     if (!files?.length) return;
@@ -44,7 +44,7 @@ export default function Upload({ room, update, navigate, openSample, startMode =
       const image = file.type === 'application/pdf' ? await pdfToImageFile(file) : file;
       const referenceImage = await prepareReferenceImage(image);
       // A new plan has its own scale, so any earlier measurement is cleared.
-      if (current === request.current) update({ source: file.name, referenceImage, plan: undefined, planWalls: undefined, planOpacity: undefined });
+      if (current === request.current) update({ source: file.name, referenceImage, plan: undefined, planWalls: undefined, spaceEvidence: undefined, roomLabels: undefined, planOpacity: undefined });
     } catch (error) {
       if (current === request.current) setError(error.message || 'Could not read the plan. Try another file.');
     } finally {

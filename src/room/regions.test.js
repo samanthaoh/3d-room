@@ -54,3 +54,50 @@ test('room names persist independently through saving and do not change detectio
   assert.equal(normalizeRoom({ ...room, roomNames: { [first.key]: 'x'.repeat(81) } }), null);
   assert.equal(normalizeRoom({ ...room, roomNames: [] }), null);
 });
+
+test('closets and likely bathrooms are excluded from focus, with saved review overrides', async () => {
+  const box = (left, top, right, bottom) => [segment([left, top], [right, top]), segment([right, top], [right, bottom]), segment([right, bottom], [left, bottom]), segment([left, bottom], [left, top])];
+  const plan = { ...base, referenceImage: 'data:image/png;base64,AAAA', planWalls: { aspect: 0.8, items: [
+    ...box(0.05, 0.05, 0.45, 0.6), ...box(0.5, 0.05, 0.65, 0.15), ...box(0.7, 0.05, 0.85, 0.4),
+  ] } };
+  const detected = roomRegions(plan);
+  assert.equal(detected.spaces.length, 3);
+  assert.equal(detected.regions.length, 1);
+  assert.equal(detected.at({ x: 5.75, y: 0.8 }), null);
+  assert.equal(detected.at({ x: 7.75, y: 1.5 }), null);
+  const bathroom = detected.spaces.find(area => area.kind === 'bathroom');
+  assert.ok(bathroom);
+  const closet = detected.spaces.find(area => area.kind === 'storage');
+  const corrected = { ...plan, roomTypes: { [closet.key]: 'room', [bathroom.key]: 'room' } };
+  assert.equal(roomRegions(corrected).regions.length, 3);
+  assert.ok(roomRegions(corrected).at({ x: 5.75, y: 0.8 }));
+  const { createRoom, saveSpace, loadSpace } = await import('./model.js');
+  const { normalizeRoom } = await import('./schema.js');
+  const room = { ...createRoom(), ...corrected };
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  saveSpace(storage, room);
+  const loaded = loadSpace(storage, room.id);
+  assert.equal(roomRegions(loaded).regions.length, 3);
+  assert.notEqual(normalizeRoom(loaded).roomTypes, loaded.roomTypes);
+  const reviewed = { ...room, roomTypes: { [bathroom.key]: 'bathroom' } };
+  saveSpace(storage, reviewed);
+  assert.equal(roomRegions(loadSpace(storage, room.id)).at({ x: 7.75, y: 1.5 }), null);
+  assert.equal(normalizeRoom({ ...room, roomTypes: { [closet.key]: 'invalid' } }), null);
+});
+
+test('manual floor-plan names preserve their positions through saving and reject invalid labels', async () => {
+  const { createRoom, saveSpace, loadSpace } = await import('./model.js');
+  const { normalizeRoom } = await import('./schema.js');
+  const room = { ...createRoom(), roomLabels: [{ id: 'label-1', name: 'Bedroom A', x: 0.2, y: 0.3 }] };
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  saveSpace(storage, room);
+  const saved = loadSpace(storage, room.id);
+  assert.deepEqual(saved.roomLabels, room.roomLabels);
+  assert.notEqual(normalizeRoom(saved).roomLabels[0], saved.roomLabels[0]);
+  for (const label of [{ ...room.roomLabels[0], x: -1 }, { ...room.roomLabels[0], name: ' ' }, { ...room.roomLabels[0], name: 'x'.repeat(81) }]) {
+    assert.equal(normalizeRoom({ ...room, roomLabels: [label] }), null);
+  }
+  assert.equal(normalizeRoom({ ...room, roomLabels: [room.roomLabels[0], room.roomLabels[0]] }), null);
+});

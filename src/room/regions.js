@@ -52,28 +52,31 @@ export function roomRegions(room) {
     let fingerprint = 2166136261;
     for (const cell of cells) fingerprint = Math.imul(fingerprint ^ cell, 16777619) >>> 0;
     const key = `region-${cols}x${rows}-${fingerprint.toString(16)}`;
-    const ordered = [...cells].sort((a, b) => a - b);
-    const strips = [];
-    for (let i = 0; i < ordered.length;) {
-      const first = ordered[i], y = Math.floor(first / cols), x = first % cols;
-      let last = first;
-      while (++i < ordered.length && ordered[i] === last + 1 && Math.floor(ordered[i] / cols) === y) last = ordered[i];
-      const left = x * step / room.width, top = y * step / room.depth;
-      const right = Math.min(1, (last % cols + 1) * step / room.width), bottom = Math.min(1, (y + 1) * step / room.depth);
-      strips.push(`M${left},${top}H${right}V${bottom}H${left}Z`);
-    }
     const contains = ({ x, y }) => x >= 0 && y >= 0 && x < room.width && y < room.depth && labels[Math.floor(y / step) * cols + Math.floor(x / step)] === id;
-    regions.push({ id, key, clipPath: strips.join(''), contains, touchesEdge: left === 0 || top === 0 || right === cols || bottom === rows, left: left * step, right: Math.min(room.width, right * step), top: top * step, bottom: Math.min(room.depth, bottom * step), area: cells.length * step * step, edges });
+    regions.push({ id, key, contains, touchesEdge: left === 0 || top === 0 || right === cols || bottom === rows, left: left * step, right: Math.min(room.width, right * step), top: top * step, bottom: Math.min(room.depth, bottom * step), area: cells.length * step * step, edges });
   }
   // Ignore tiny wall slivers and annotation gaps.
   const substantial = regions.filter(region => region.area >= 0.5);
   const enclosed = substantial.filter(region => !region.touchesEdge);
   const usable = walls.length && enclosed.length ? enclosed : substantial;
-  usable.forEach((region, index) => { region.name = `Room ${index + 1}`; });
-  return { regions: usable, at: ({ x, y }) => {
+  let roomNumber = 0, storageNumber = 0, bathroomNumber = 0, laundryNumber = 0, reviewNumber = 0;
+  usable.forEach(region => {
+    const shortSide = Math.min(region.right - region.left, region.bottom - region.top);
+    // Geometric hints only; reviewed classifications take precedence.
+    region.likelyStorage = walls.length > 0 && (region.area < 1.5 || (shortSide < 0.9 && region.area < 4));
+    region.likelyBathroom = walls.length > 0 && !region.likelyStorage && shortSide < 1.7 && region.area < 6;
+    region.evidence = room.spaceEvidence?.[region.key];
+    region.kind = room.roomTypes?.[region.key] ?? (region.likelyStorage ? 'storage' : region.likelyBathroom ? 'bathroom' : 'room');
+    // A stale saved "room" choice must not re-enable a labeled bathroom/laundry/closet.
+    if (region.evidence && !['unknown', 'room'].includes(region.evidence.kind)) region.kind = region.evidence.kind;
+    else if (region.evidence?.kind === 'room' && !room.roomTypes?.[region.key]) region.kind = 'room';
+    region.name = region.kind === 'storage' ? `Closet / storage ${++storageNumber}` : region.kind === 'bathroom' ? `Bathroom ${++bathroomNumber}` : region.kind === 'laundry' ? `Laundry ${++laundryNumber}` : region.kind === 'review' ? `Check boundaries ${++reviewNumber}` : `Room ${++roomNumber}`;
+  });
+  const focusable = usable.filter(region => region.kind === 'room');
+  return { spaces: usable, regions: focusable, at: ({ x, y }) => {
     if (x < 0 || y < 0 || x >= room.width || y >= room.depth) return null;
-    return usable.find(region => region.id === labels[Math.floor(y / step) * cols + Math.floor(x / step)]) ?? null;
+    return focusable.find(region => region.id === labels[Math.floor(y / step) * cols + Math.floor(x / step)]) ?? null;
   } };
 }
 
-export const regionName = (room, region) => room.roomNames?.[region.key]?.trim() || region.name;
+export const regionName = (room, region) => (region.sourceLabelId ? room.roomLabels?.find(label => label.id === region.sourceLabelId)?.name : room.roomNames?.[region.key]?.trim()) || region.name;

@@ -80,7 +80,7 @@ export default function Room3D({ room, focusedRoom, focusedRoomName, onFocusRoom
         const width = area.right - area.left, depth = area.bottom - area.top;
         const direction = camera.position.clone().sub(controls.target).normalize();
         const distance = Math.max(width, depth, room.height) * Math.max(1.5, 1.2 / camera.aspect);
-        controls.target.set((area.left + area.right - room.width) / 2, room.height / 4, (area.top + area.bottom - room.depth) / 2);
+        controls.target.set((area.focusPoint?.x ?? (area.left + area.right) / 2) - room.width / 2, room.height / 4, (area.focusPoint?.y ?? (area.top + area.bottom) / 2) - room.depth / 2);
         camera.position.copy(controls.target).addScaledVector(direction, distance);
         controls.update(); applyCutaway(true); render();
       },

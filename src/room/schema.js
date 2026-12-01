@@ -28,7 +28,10 @@ export const DEFAULT_WALL_HEIGHT = 2.7;
  * @property {{widthM: number, aspect: number, x: number, y: number}|null} [plan] Where the plan image sits on the floor once a wall has been measured (see plan.js).
  * @property {number} [planOpacity] How strongly the plan shows on the floor, 0 (hidden) to 1.
  * @property {{aspect: number, items: {a: number[], b: number[], t: number}[]}|null} [planWalls] Walls found on the plan, in image fractions (see plan.js).
+ * @property {Object<string, "room"|"storage"|"bathroom"|"laundry"|"review">} [roomTypes] Reviewed use of each detected area.
  * @property {Object<string, string>} [roomNames] Custom names keyed by detected room footprint.
+ * @property {Object<string, {kind: string, text: string}>} [spaceEvidence] Labels read locally for each enclosure.
+ * @property {{id: string, name: string, x: number, y: number}[]} [roomLabels] User-named locations in floor-plan image fractions.
  * @property {FurnitureItem[]} furniture
  * @property {string} [updatedAt] UTC ISO timestamp, set when saved.
  */
@@ -52,6 +55,9 @@ export function isRoom(room) {
   if (room.plan !== undefined && !isPlanPlacement(room.plan)) return false;
   if (room.planOpacity !== undefined && !inRange(room.planOpacity, 0, 1)) return false;
   if (room.planWalls !== undefined && !isPlanWalls(room.planWalls)) return false;
+  if (room.roomLabels !== undefined && (!Array.isArray(room.roomLabels) || room.roomLabels.length > 200 || new Set(room.roomLabels.map(label => label?.id)).size !== room.roomLabels.length || !room.roomLabels.every(label => label && identifier(label.id) && typeof label.name === 'string' && label.name.trim().length > 0 && label.name.length <= 80 && inRange(label.x, 0, 1) && inRange(label.y, 0, 1) && (label.focus === undefined || typeof label.focus === 'boolean') && (label.aspect === undefined || inRange(label.aspect, 0.01, 100))))) return false;
+  if (room.spaceEvidence !== undefined && (!room.spaceEvidence || typeof room.spaceEvidence !== 'object' || Array.isArray(room.spaceEvidence) || Object.keys(room.spaceEvidence).length > 500 || !Object.entries(room.spaceEvidence).every(([key, value]) => /^region-\d+x\d+-[a-f0-9]+$/.test(key) && value && ['room', 'storage', 'bathroom', 'laundry', 'review', 'unknown'].includes(value.kind) && typeof value.text === 'string' && value.text.length <= 300))) return false;
+  if (room.roomTypes !== undefined && (!isRoomNames(room.roomTypes) || !Object.values(room.roomTypes).every(kind => ['room', 'storage', 'bathroom', 'laundry', 'review'].includes(kind)))) return false;
   if (room.roomNames !== undefined && !isRoomNames(room.roomNames)) return false;
   if (room.outline !== undefined && !validOutline(room.outline)) return false;
   const ids = new Set();
@@ -70,7 +76,7 @@ export function normalizeRoom(value) {
     ? { ...value, schemaVersion: ROOM_SCHEMA_VERSION, height: value.height ?? DEFAULT_WALL_HEIGHT }
     : { ...value };
   if (!isRoom(room)) return null;
-  return { ...room, ...(room.roomNames ? { roomNames: { ...room.roomNames } } : {}), ...(room.plan ? { plan: { ...room.plan } } : {}), ...(room.planWalls ? { planWalls: { aspect: room.planWalls.aspect, items: room.planWalls.items.map(item => ({ a: [...item.a], b: [...item.b], t: item.t })) } } : {}), ...(room.outline ? { outline: room.outline.map(point => [...point]) } : {}), furniture: room.furniture.map(item => ({ ...item })) };
+  return { ...room, ...(room.roomLabels ? { roomLabels: room.roomLabels.map(label => ({ ...label })) } : {}), ...(room.spaceEvidence ? { spaceEvidence: Object.fromEntries(Object.entries(room.spaceEvidence).map(([key, value]) => [key, { ...value }])) } : {}), ...(room.roomTypes ? { roomTypes: { ...room.roomTypes } } : {}), ...(room.roomNames ? { roomNames: { ...room.roomNames } } : {}), ...(room.plan ? { plan: { ...room.plan } } : {}), ...(room.planWalls ? { planWalls: { aspect: room.planWalls.aspect, items: room.planWalls.items.map(item => ({ a: [...item.a], b: [...item.b], t: item.t })) } } : {}), ...(room.outline ? { outline: room.outline.map(point => [...point]) } : {}), furniture: room.furniture.map(item => ({ ...item })) };
 }
 
 export function createFurnitureItem(type) {
