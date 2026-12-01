@@ -10,7 +10,7 @@ import { FURNITURE_DRAG_TYPE } from './furnitureDrag';
 
 // The furniture catalog: click a piece to add it in an open spot at its standard size, or drag
 // it into the room. A placed piece's size and position are changed beneath the room.
-export default function FurniturePanel({ room, update, selectedId, select, onDragChange }) {
+export default function FurniturePanel({ room, update, selectedId, select, onDragChange, createItem, visibleItems = room.furniture }) {
   const { unit } = useUnits();
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
@@ -20,7 +20,8 @@ export default function FurniturePanel({ room, update, selectedId, select, onDra
   function add(type) {
     const asset = getFurniture(type);
     if (!canPlaceFurniture(room, type)) { setMessage(`The ${asset.name.toLowerCase()} is too big for this room.`); return; }
-    const item = placeFurniture(room, type);
+    const item = createItem ? createItem(type) : placeFurniture(room, type);
+    if (!item) { setMessage(`No open spot for the ${asset.name.toLowerCase()} in this room.`); return; }
     update({ furniture: [...room.furniture, item] });
     select(item.id);
     setLastAdded(item.id);
@@ -51,8 +52,8 @@ export default function FurniturePanel({ room, update, selectedId, select, onDra
     </section>)}</div>
     {!catalog.length && <div className="catalog-empty"><p>No furniture matches “{query}”.</p><button className="text-button" onClick={() => setQuery('')}>Clear search</button></div>}
     {message && <p className="placement-status" role="status">{message}{lastAdded && room.furniture.some(item => item.id === lastAdded) && <button className="text-button inline" onClick={undoAdd}>Undo</button>}</p>}
-    <h3>In your room · {room.furniture.length}</h3>
-    {room.furniture.length === 0 ? <p>Nothing yet.</p> : <div className="placed-items">{room.furniture.map(item => <button className="secondary" key={item.id} aria-pressed={selectedId === item.id} onClick={() => select(item.id)}><span>{labels.get(item.id)}<small>{formatSize(furnitureAsset(item).width, furnitureAsset(item).depth, unit)} · {formatLength(furnitureAsset(item).height, unit)} high</small></span><span>{selectedId === item.id ? 'Selected' : 'Select'}</span></button>)}</div>}
+    <h3>In your room · {visibleItems.length}</h3>
+    {visibleItems.length === 0 ? <p>Nothing yet.</p> : <div className="placed-items">{visibleItems.map(item => <button className="secondary" key={item.id} aria-pressed={selectedId === item.id} onClick={() => select(item.id)}><span>{labels.get(item.id)}<small>{formatSize(furnitureAsset(item).width, furnitureAsset(item).depth, unit)} · {formatLength(furnitureAsset(item).height, unit)} high</small></span><span>{selectedId === item.id ? 'Selected' : 'Select'}</span></button>)}</div>}
   </>;
 }
 

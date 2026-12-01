@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { constrainFurniture } from '../room/collision.js';
+import { regionName, roomRegions } from '../room/regions.js';
+import { useMemo, useState } from 'react';
 import { floorArea } from '../room/outline.js';
-import { getFurniture } from '../room/furniture.js';
+import { furnitureAsset, getFurniture } from '../room/furniture.js';
 import { formatArea, formatLength, formatSize } from '../room/units.js';
-import { canPlaceFurniture, placeFurnitureAt } from '../room/placement.js';
+import { canPlaceFurniture, findOpenSpot, placeFurnitureAt } from '../room/placement.js';
 import { DEFAULT_PLAN_OPACITY, WALLED_PLAN_OPACITY, planOpacity } from '../room/plan.js';
 import { useUnits } from '../components/Units';
 import FurniturePanel, { SelectedPiece } from '../components/FurniturePanel';
@@ -30,6 +32,17 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
   const [deleted, setDeleted] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [flat, setFlat] = useState(false);
+  const [showWalls, setShowWalls] = useState(true);
+  const geometryKey = JSON.stringify([room.width, room.depth, room.outline, room.plan, room.planWalls, Boolean(room.referenceImage)]);
+  const areas = useMemo(() => roomRegions(room), [geometryKey]);
+  const [focus, setFocus] = useState(null);
+  const focusedRoom = focus?.geometryKey === geometryKey ? areas.regions.find(area => area.id === focus.id) : null;
+  function focusRoomAt(point) {
+    const area = areas.at(point);
+    if (!area) return;
+    setFocus({ geometryKey, id: area.id });
+    setSelectedId(null);
+  }
   const [selectedId, setSelectedId] = useState(null);
   const [draggingType, setDraggingType] = useState(null);
   const [tab, setTab] = useState(startTab);
@@ -37,13 +50,32 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
   const tabs = [['furniture', 'Furniture'], ['colors', 'Colors'], ...(room.referenceImage ? [['plan', 'Plan']] : [])];
   const activeTab = tabs.some(([id]) => id === tab) ? tab : 'furniture';
 
-  function transformItem(id, patch) { update({ furniture: room.furniture.map(item => item.id === id ? { ...item, ...patch } : item) }); }
+  const visibleItems = focusedRoom && flat ? room.furniture.filter(item => {
+    const asset = furnitureAsset(item);
+    return asset && focusedRoom.contains({ x: item.x / 100 * room.width + asset.width / 2, y: item.y / 100 * room.depth + asset.depth / 2 });
+  }) : room.furniture;
+  function createFocusedItem(type) {
+    const spot = findOpenSpot(room, type, {}, focusedRoom.contains);
+    if (!spot) return null;
+    const asset = getFurniture(type);
+    return placeFurnitureAt(room, type, { x: (spot.x + asset.width / 2) / room.width * 100, y: (spot.y + asset.depth / 2) / room.depth * 100 });
+  }
+  function transformItem(id, patch) {
+    const item = room.furniture.find(piece => piece.id === id);
+    if (!item) return false;
+    const safe = constrainFurniture(room, item, patch);
+    const blocked = Object.keys(patch).some(key => Math.abs((safe[key] ?? item[key]) - patch[key]) > 1e-6 || safe[key] === undefined);
+    if (blocked) setActionMessage('Furniture must stay inside the room and clear of walls.');
+    update({ furniture: room.furniture.map(piece => piece.id === id ? { ...piece, ...safe } : piece) });
+    return !blocked;
+  }
   function dropFurniture(type, center) {
     const asset = getFurniture(type);
     setDraggingType(null);
     if (!asset) return;
     if (!canPlaceFurniture(room, type)) { setActionMessage(`The ${asset.name.toLowerCase()} is too large for this room.`); return; }
     const item = placeFurnitureAt(room, type, center);
+    if (!item) { setActionMessage('Drop the furniture inside the room, clear of walls.'); return; }
     update({ furniture: [...room.furniture, item] });
     setSelectedId(item.id);
     setActionMessage(`${asset.name} placed where you dropped it.`);
@@ -102,23 +134,34 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       <div className="workspace-main">
       <section className={`canvas-panel ${draggingType ? 'is-drop-ready' : ''}`}>
         <div className="canvas-toolbar">
-          <span>{draggingType ? <strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong> : room.name}</span>
-          <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
+          <span>{draggingType ? <strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong> : focusedRoom ? regionName(room, focusedRoom) : room.name}</span>
+          <div className="canvas-view-controls">
+            {furnishing && <label className="room-focus-picker">Focus <select aria-label="Focus on room" value={focusedRoom?.id ?? ''} onChange={event => { setFocus(event.target.value === '' ? null : { geometryKey, id: Number(event.target.value) }); setSelectedId(null); }}><option value="">All rooms</option>{areas.regions.map(area => <option key={area.id} value={area.id}>{regionName(room, area)}</option>)}</select></label>}
+            {furnishing && focusedRoom && <button className="secondary wall-toggle" onClick={() => setFocus(null)}>All rooms</button>}
+            {furnishing && !flat && <button className="secondary wall-toggle" aria-pressed={showWalls} onClick={() => setShowWalls(value => !value)}>Walls {showWalls ? 'on' : 'off'}</button>}
+            <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
+          </div>
         </div>
         {furnishing && (actionMessage || deleted) && <p className="object-feedback" role="status">{actionMessage}{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</p>}
         {flat
-          ? <RoomPreview room={room} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
-          : <Room3D room={room} selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>}
-        <div className="canvas-foot"><span>↔ {formatSize(room.width, room.depth, unit)} · {formatLength(room.height, unit)} high</span><span>{formatArea(floorArea(room), unit)}</span></div>
+          ? <RoomPreview room={room} focusedRoom={furnishing ? focusedRoom : null} focusedRoomName={focusedRoom ? regionName(room, focusedRoom) : ''} onFocusRoom={furnishing ? focusRoomAt : undefined} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
+          : <Room3D room={room} focusedRoom={furnishing ? focusedRoom : null} focusedRoomName={focusedRoom ? regionName(room, focusedRoom) : ''} onFocusRoom={furnishing ? focusRoomAt : undefined} onClearFocus={() => setFocus(null)} showWalls={!furnishing || showWalls} selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>}
+        <div className="canvas-foot"><span>↔ {formatSize(flat && focusedRoom ? focusedRoom.right - focusedRoom.left : room.width, flat && focusedRoom ? focusedRoom.bottom - focusedRoom.top : room.depth, unit)} · {formatLength(room.height, unit)} high</span><span>{formatArea(flat && focusedRoom ? focusedRoom.area : floorArea(room), unit)}</span></div>
       </section>
       {furnishing && selected && <SelectedPiece room={room} item={selected} change={patch => transformItem(selected.id, patch)}/>}
       </div>
       <aside className="panel controls">
-        <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>
+        {furnishing && focusedRoom ? <label>Room name<input aria-label="Focused room name" maxLength={80} value={room.roomNames?.[focusedRoom.key] ?? focusedRoom.name} onChange={event => update({ roomNames: { ...room.roomNames, [focusedRoom.key]: event.target.value } })} onBlur={event => {
+          const name = event.target.value.trim();
+          const roomNames = { ...room.roomNames };
+          if (name) roomNames[focusedRoom.key] = name;
+          else delete roomNames[focusedRoom.key];
+          update({ roomNames });
+        }}/></label> : <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>}
         {furnishing ? <>
           <div className="panel-tabs" role="tablist" aria-label="Design tools">{tabs.map(([id, label], index) => <button key={id} id={`tab-${id}`} role="tab" aria-selected={activeTab === id} aria-controls={`panel-${id}`} tabIndex={activeTab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={event => tabKeys(event, index)}>{label}</button>)}</div>
           <div className="tab-panel" role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-            {activeTab === 'furniture' && <FurniturePanel room={room} update={update} selectedId={selectedId} select={setSelectedId} onDragChange={setDraggingType}/>}
+            {activeTab === 'furniture' && <FurniturePanel room={room} visibleItems={visibleItems} createItem={focusedRoom ? createFocusedItem : undefined} update={update} selectedId={selectedId} select={setSelectedId} onDragChange={setDraggingType}/>}
             {activeTab === 'colors' && <>
               <h3>Colors</h3>
               <label>Wall color<input type="color" value={room.wallColor} onChange={event => update({ wallColor: event.target.value })}/></label>

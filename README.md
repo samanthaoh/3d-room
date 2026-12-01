@@ -212,3 +212,13 @@ The size estimate and the printed-size reader were checked against six real apar
 ### Furniture catalog
 
 The catalog covers the pieces apartment checklists (Redfin, Apartment Therapy, Crate & Barrel) list first, grouped as Living room, Bedroom, Kitchen & dining and Decor: couch, sectional, loveseat, armchair, coffee table, side table, TV stand with a 55 in TV, bookshelf; twin, full, queen and king beds, nightstand, dresser, wardrobe; tables for four and six, a round table, chair, counter stool, kitchen island, refrigerator; an 8 × 10 ft rug, floor lamp and plant. Sizes are common US retail sizes (Bassett, Wayfair, Raymour & Flanigan and Sleep Foundation guides), listed in `src/room/furniture.js`. Models are built in code (`src/assets/furniture.js`) with top-down drawings for 2D (`src/components/FurnitureTopView.jsx`); loveseat, twin/full/king beds and the six-seat table reuse the couch, bed and table models at their own sizes. The rug is `flat`: furniture can stand on it without overlap warnings, and it's drawn underneath in 2D.
+
+## Focusing a room while decorating
+
+In Furnish & style, click an empty room floor in 3D to center and zoom the camera on that room. Clicking a room in 2D isolates its floor shape and furniture while staying in 2D. The picker also keeps the current view. Focused 2D supports placing and moving furniture in the original layout coordinates; All rooms restores the full plan. The **Focus** picker offers the same rooms by keyboard; **All rooms** or **Reset view** returns to the full layout. The selected room has a green floor outline. Wall visibility and furniture edits remain available while focused.
+
+Room areas are estimated from detected walls and doorway/window gaps. Open-plan areas stay connected, and plans without detected walls offer one area. Focus changes the view only; colors still apply to the entire space. It is not saved in room JSON.
+
+Verification: `npm run test:e2e -- tests/room-focus.spec.js` checks floor clicks in both views, the room picker, resetting, and unchanged saved geometry. For manual review, open a multi-room plan, focus each room, hide/show walls, move furniture, and return to All rooms. Check the picker at a mobile viewport and with the keyboard.
+
+To rename an area, focus it and edit **Room name** in the sidebar. Names appear in the Focus picker and 3D view, and **Save space** retains them when reopening or exporting JSON. Clearing a name restores its default. Names follow detected room footprints; changing wall geometry may produce new areas with default names.

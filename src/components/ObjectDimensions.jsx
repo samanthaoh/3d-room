@@ -33,7 +33,7 @@ export default function ObjectDimensions({ value, type, room, adding = false, on
     const nextErrors = Object.fromEntries(dimensionKeys.filter(key => !validFurnitureDimension(dimensions[key])).map(key => [key, `Enter ${formatNumber(MIN_FURNITURE_DIMENSION, unit)}–${formatNumber(30, unit)} ${UNITS[unit].short}.`]));
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length || !fits) return;
-    onApply(dimensions, Boolean(open));
+    if (onApply(dimensions, Boolean(open)) === false) { setMessage('This size crosses a wall or room boundary. Move the piece or reduce its dimensions.'); return; }
     setMessage(adding ? '' : 'Object dimensions updated.');
   }
   return <form className="object-dimensions" onSubmit={submit} noValidate aria-label={adding ? 'New object dimensions' : 'Selected object dimensions'}>

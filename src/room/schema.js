@@ -28,6 +28,7 @@ export const DEFAULT_WALL_HEIGHT = 2.7;
  * @property {{widthM: number, aspect: number, x: number, y: number}|null} [plan] Where the plan image sits on the floor once a wall has been measured (see plan.js).
  * @property {number} [planOpacity] How strongly the plan shows on the floor, 0 (hidden) to 1.
  * @property {{aspect: number, items: {a: number[], b: number[], t: number}[]}|null} [planWalls] Walls found on the plan, in image fractions (see plan.js).
+ * @property {Object<string, string>} [roomNames] Custom names keyed by detected room footprint.
  * @property {FurnitureItem[]} furniture
  * @property {string} [updatedAt] UTC ISO timestamp, set when saved.
  */
@@ -39,6 +40,9 @@ const isPoint = point => Array.isArray(point) && point.length === 2 && point.eve
 const isPlanWalls = walls => walls === null || (typeof walls === 'object' && inRange(walls.aspect, 0.01, 100) && Array.isArray(walls.items) && walls.items.length <= 500 && walls.items.every(item => item && isPoint(item.a) && isPoint(item.b) && inRange(item.t, 0.0001, 0.3)));
 const isPlanPlacement = plan => plan === null || (typeof plan === 'object' && inRange(plan.widthM, 0.1, 1000) && inRange(plan.aspect, 0.01, 100) && inRange(plan.x, -1000, 1000) && inRange(plan.y, -1000, 1000) && (plan.estimated === undefined || typeof plan.estimated === 'boolean'));
 
+const isRoomNames = names => names !== null && typeof names === 'object' && !Array.isArray(names)
+  && Object.keys(names).length <= 500 && Object.entries(names).every(([key, name]) => /^region-\d+x\d+-[a-f0-9]+$/.test(key) && typeof name === 'string' && name.length <= 80);
+
 export function isRoom(room) {
   if (!room || room.schemaVersion !== ROOM_SCHEMA_VERSION || !identifier(room.id) || typeof room.name !== 'string' || room.name.length > 80) return false;
   if (![room.width, room.depth, room.height].every(value => inRange(value, 1, 30))) return false;
@@ -48,6 +52,7 @@ export function isRoom(room) {
   if (room.plan !== undefined && !isPlanPlacement(room.plan)) return false;
   if (room.planOpacity !== undefined && !inRange(room.planOpacity, 0, 1)) return false;
   if (room.planWalls !== undefined && !isPlanWalls(room.planWalls)) return false;
+  if (room.roomNames !== undefined && !isRoomNames(room.roomNames)) return false;
   if (room.outline !== undefined && !validOutline(room.outline)) return false;
   const ids = new Set();
   return room.furniture.every(item => {
@@ -65,7 +70,7 @@ export function normalizeRoom(value) {
     ? { ...value, schemaVersion: ROOM_SCHEMA_VERSION, height: value.height ?? DEFAULT_WALL_HEIGHT }
     : { ...value };
   if (!isRoom(room)) return null;
-  return { ...room, ...(room.plan ? { plan: { ...room.plan } } : {}), ...(room.planWalls ? { planWalls: { aspect: room.planWalls.aspect, items: room.planWalls.items.map(item => ({ a: [...item.a], b: [...item.b], t: item.t })) } } : {}), ...(room.outline ? { outline: room.outline.map(point => [...point]) } : {}), furniture: room.furniture.map(item => ({ ...item })) };
+  return { ...room, ...(room.roomNames ? { roomNames: { ...room.roomNames } } : {}), ...(room.plan ? { plan: { ...room.plan } } : {}), ...(room.planWalls ? { planWalls: { aspect: room.planWalls.aspect, items: room.planWalls.items.map(item => ({ a: [...item.a], b: [...item.b], t: item.t })) } } : {}), ...(room.outline ? { outline: room.outline.map(point => [...point]) } : {}), furniture: room.furniture.map(item => ({ ...item })) };
 }
 
 export function createFurnitureItem(type) {

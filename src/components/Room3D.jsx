@@ -1,3 +1,4 @@
+import { constrainFurniture } from '../room/collision.js';
 import { floorPolygon, signedArea } from '../room/outline.js';
 import { moveFurniture } from '../room/manipulation.js';
 import { useEffect, useRef, useState } from 'react';
@@ -13,13 +14,13 @@ import { DOOR_HEIGHT, SILL_HEIGHT, openingsInRoom, wallsInRoom } from '../room/p
 // Plan walls facing the camera drop to this share of their height, so the room stays visible.
 const CUTAWAY = 0.12;
 
-export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture, onEditSize, onDelete }) {
+export default function Room3D({ room, focusedRoom, focusedRoomName, onFocusRoom, onClearFocus, showWalls = true, selectedId, onSelect, tool = 'move', onTransform, onDropFurniture, onEditSize, onDelete }) {
   const host = useRef(null);
   const handle = useRef(null);
   const actions = useRef({});
   const cameraState = useRef(null);
-  const callbacks = useRef({ onSelect, onTransform, onDropFurniture });
-  callbacks.current = { onSelect, onTransform, onDropFurniture };
+  const callbacks = useRef({ onSelect, onTransform, onDropFurniture, onFocusRoom });
+  callbacks.current = { onSelect, onTransform, onDropFurniture, onFocusRoom };
   const editable = Boolean(onTransform);
   const selectable = Boolean(onSelect);
   const [error, setError] = useState('');
@@ -74,6 +75,15 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
     }
     actions.current = {
       reset,
+      focus: area => {
+        if (!area) { reset(); return; }
+        const width = area.right - area.left, depth = area.bottom - area.top;
+        const direction = camera.position.clone().sub(controls.target).normalize();
+        const distance = Math.max(width, depth, room.height) * Math.max(1.5, 1.2 / camera.aspect);
+        controls.target.set((area.left + area.right - room.width) / 2, room.height / 4, (area.top + area.bottom - room.depth) / 2);
+        camera.position.copy(controls.target).addScaledVector(direction, distance);
+        controls.update(); applyCutaway(true); render();
+      },
       zoom: factor => { camera.position.sub(controls.target).multiplyScalar(factor).clampLength(1, 100).add(controls.target); controls.update(); render(); },
     };
     scene.add(new THREE.HemisphereLight(0xffffff, 0x899377, 2.5));
@@ -217,6 +227,33 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
         scene.add(wall);
       }
     }
+    // Hide the entire wall assembly so cutaway updates cannot reveal window parts.
+    const wallAssembly = new THREE.Group();
+    const wallObjects = scene.children.filter(object => object.userData.isWall || object.children.some(child => child.userData.isWall));
+    wallObjects.forEach(object => wallAssembly.add(object));
+    wallAssembly.visible = showWalls;
+    scene.add(wallAssembly);
+    if (!showWalls) {
+      // Trace each wall's footprint just above the floor, preserving interior walls and doorway gaps.
+      const segments = planWalls.length ? planWalls : polygon.map((a, index) => {
+        const b = polygon[(index + 1) % polygon.length];
+        return { a: [a.x, a.y], b: [b.x, b.y], thickness: 0.04 };
+      });
+      const points = [];
+      for (const wall of segments) {
+        const dx = wall.b[0] - wall.a[0], dz = wall.b[1] - wall.a[1];
+        const length = Math.hypot(dx, dz);
+        if (length < 0.05) continue;
+        const half = wall.thickness / 2;
+        const nx = -dz / length * half, nz = dx / length * half;
+        const corners = [
+          [wall.a[0] + nx, wall.a[1] + nz], [wall.b[0] + nx, wall.b[1] + nz],
+          [wall.b[0] - nx, wall.b[1] - nz], [wall.a[0] - nx, wall.a[1] - nz],
+        ].map(([x, z]) => new THREE.Vector3(x - room.width / 2, 0.015, z - room.depth / 2));
+        corners.forEach((point, index) => points.push(point, corners[(index + 1) % corners.length]));
+      }
+      scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#354b40' })));
+    }
     let fading = 0;
     function applyCutaway(instant = false) {
       if (!cutaway.length) return;
@@ -233,6 +270,10 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
         wall.apply(wall.cut);
       }
       if (moving && !fading) fading = requestAnimationFrame(() => { fading = 0; applyCutaway(); render(); });
+    }
+    if (focusedRoom) {
+      const points = focusedRoom.edges.map(([x, y]) => new THREE.Vector3(x - room.width / 2, 0.025, y - room.depth / 2));
+      scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#438145' })));
     }
     const models = new Map();
     for (const item of room.furniture) {
@@ -259,7 +300,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       },
       previewRotation: degrees => {
         if (!selectedModel || !selectedItem) return;
-        selectedModel.rotation.y = furnitureTransform(room, { ...selectedItem, rotation: degrees }).rotationY;
+        selectedModel.rotation.y = furnitureTransform(room, { ...selectedItem, ...constrainFurniture(room, selectedItem, { rotation: degrees }) }).rotationY;
         scene.children.filter(object => object.type === 'BoxHelper').forEach(helper => helper.update());
         render();
       },
@@ -325,7 +366,7 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       event.stopImmediatePropagation();
       cast(event);
       const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
-      if (point) drag.patch = moveFurniture(drag.item, (point.x - drag.point.x) / room.width * 100, (point.z - drag.point.z) / room.depth * 100);
+      if (point) drag.patch = constrainFurniture(room, drag.item, moveFurniture(drag.item, (point.x - drag.point.x) / room.width * 100, (point.z - drag.point.z) / room.depth * 100));
       const transform = furnitureTransform(room, { ...drag.item, ...drag.patch });
       const model = models.get(drag.item.id);
       model.position.set(transform.x, transform.y, transform.z);
@@ -350,6 +391,10 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
         cast(event);
         const hit = raycaster.intersectObjects(scene.children, true).find(hit => hit.object.isMesh && !hit.object.userData.isWall);
         callbacks.current.onSelect?.(hit?.object.userData.itemId || null);
+        if (!hit?.object.userData.itemId) {
+          const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+          if (point) callbacks.current.onFocusRoom?.({ x: point.x + room.width / 2, y: point.z + room.depth / 2 });
+        }
       }
       pointerStart = null;
     }
@@ -446,14 +491,16 @@ export default function Room3D({ room, selectedId, onSelect, tool = 'move', onTr
       renderer.domElement.remove();
       actions.current = {};
     };
-  }, [room.width, room.depth, room.height, room.wallColor, room.floorColor, room.furniture, room.referenceImage, planKey, selectedId, selectable, tool, editable]);
+  }, [focusedRoom, showWalls, room.width, room.depth, room.height, room.wallColor, room.floorColor, room.furniture, room.referenceImage, planKey, selectedId, selectable, tool, editable]);
+
+  useEffect(() => { actions.current.focus?.(focusedRoom); }, [focusedRoom]);
 
   const selected = onTransform && tool !== 'camera' ? room.furniture.find(item => item.id === selectedId) : null;
   return <div className="room-3d"><div ref={host} className="room-3d-canvas"/>{error ? <p role="alert" className="room-3d-help">{error}</p> : <>
     {selected && <div ref={handle} className="rotate-handle-anchor" style={{ visibility: 'hidden' }}>
       <RotateHandle rotation={selected.rotation} center={() => actions.current.center?.() ?? { x: 0, y: 0 }} onPreview={degrees => actions.current.previewRotation?.(degrees)} onCommit={degrees => onTransform(selected.id, { rotation: degrees })} onEditSize={onEditSize} onDelete={onDelete}/>
     </div>}
-    <div className="camera-actions"><button className="secondary" onClick={() => actions.current.zoom?.(0.8)} aria-label="Zoom in">+</button><button className="secondary" onClick={() => actions.current.zoom?.(1.25)} aria-label="Zoom out">−</button><button className="secondary" onClick={() => actions.current.reset?.()}>Reset view</button></div>
-    <p className="room-3d-help">{onTransform ? 'Drag pieces to move them · ' : ''}Drag empty space to orbit · Two-finger swipe to pan · Pinch to zoom</p>
+    <div className="camera-actions"><button className="secondary" onClick={() => actions.current.zoom?.(0.8)} aria-label="Zoom in">+</button><button className="secondary" onClick={() => actions.current.zoom?.(1.25)} aria-label="Zoom out">−</button><button className="secondary" onClick={() => { onClearFocus?.(); actions.current.reset?.(); }}>Reset view</button></div>
+    <p className="room-3d-help">{focusedRoom ? `${focusedRoomName || focusedRoom.name} focused · ` : onFocusRoom ? 'Click a room floor to focus · ' : ''}{!showWalls ? 'Wall outlines shown · ' : ''}{onTransform ? 'Drag pieces to move them · ' : ''}Drag empty space to orbit · Two-finger swipe to pan · Pinch to zoom</p>
   </>}</div>;
 }
