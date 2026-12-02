@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 
 test('custom concave outline updates both views and survives resize and save/reopen', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -22,9 +23,9 @@ test('custom concave outline updates both views and survives resize and save/reo
   await page.locator('#room-width').fill('10');
   await page.getByRole('button', { name: 'Apply dimensions', exact: true }).click();
   await expect(page.locator('.room-area')).toContainText('32.00 m²');
-  // Saving happens on Furnish & style in the three-step flow.
+  // Saving happens on the Save & share step.
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
   expect(saved.outline[3]).toEqual([0.6, 0.5]);
   await page.screenshot({ path: testInfo.outputPath('custom-outline-2d.png'), fullPage: true });
@@ -49,9 +50,9 @@ test('shape controls work on mobile and feet conversion preserves an unapplied c
   await page.getByRole('button', { name: 'Feet', exact: true }).click();
   await page.getByRole('button', { name: 'Apply outline', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  // Saving happens on Furnish & style in the three-step flow.
+  // Saving happens on the Save & share step.
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const outline = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0].outline);
   expect(outline[4][1]).toBeCloseTo(0.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

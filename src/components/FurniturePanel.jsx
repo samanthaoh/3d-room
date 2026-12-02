@@ -14,8 +14,10 @@ export default function FurniturePanel({ room, update, selectedId, select, onDra
   const { unit } = useUnits();
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
+  const [roomFilter, setRoomFilter] = useState('all');
   const [lastAdded, setLastAdded] = useState(null);
-  const catalog = furnitureCatalog.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const searching = query.trim().toLowerCase();
+  const catalog = furnitureCatalog.filter(item => (roomFilter === 'all' || item.room === roomFilter) && item.name.toLowerCase().includes(searching));
   const labels = furnitureLabels(room.furniture);
   function add(type) {
     const asset = getFurniture(type);
@@ -45,12 +47,15 @@ export default function FurniturePanel({ room, update, selectedId, select, onDra
   return <>
     <h3>Add furniture</h3>
     <p className="panel-instruction">Click a piece to add it, or drag it into the room.</p>
-    <input id="furniture-search" className="catalog-search" type="search" aria-label="Search furniture" placeholder="Search furniture…" value={query} onChange={event => setQuery(event.target.value)}/>
+    <div className="catalog-filters">
+      <input id="furniture-search" className="catalog-search" type="search" aria-label="Search furniture" placeholder="Search furniture…" value={query} onChange={event => setQuery(event.target.value)}/>
+      <label className="catalog-room-filter"><span className="sr-only">Filter by room type</span><select aria-label="Filter by room type" value={roomFilter} onChange={event => setRoomFilter(event.target.value)}><option value="all">All rooms</option>{furnitureRooms.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+    </div>
     <div className="catalog-groups" id="furniture-catalog" aria-label="Furniture catalog">{furnitureRooms.map(name => [name, catalog.filter(item => item.room === name)]).filter(([, items]) => items.length).map(([name, items]) => <section key={name} className="catalog-group" aria-label={name}>
       <h4>{name}</h4>
       <div className="catalog">{items.map(item => <button className="secondary" key={item.type} aria-label={`Add ${item.name.toLowerCase()} to room`} title="Click to add, or drag into the room" draggable={canPlaceFurniture(room, item.type)} onDragStart={event => startDrag(event, item.type)} onDragEnd={() => onDragChange?.(null)} onClick={() => add(item.type)}><span className="catalog-icon" aria-hidden="true"><FurnitureTopView type={item.type} fit/></span><strong>{item.name}</strong><small>{formatSize(item.width, item.depth, unit)}</small></button>)}</div>
     </section>)}</div>
-    {!catalog.length && <div className="catalog-empty"><p>No furniture matches “{query}”.</p><button className="text-button" onClick={() => setQuery('')}>Clear search</button></div>}
+    {!catalog.length && <div className="catalog-empty">{searching ? <><p>No furniture matches “{query}”.</p><button className="text-button" onClick={() => setQuery('')}>Clear search</button></> : <><p>No furniture in {roomFilter}.</p><button className="text-button" onClick={() => setRoomFilter('all')}>Show all rooms</button></>}</div>}
     {message && <p className="placement-status" role="status">{message}{lastAdded && room.furniture.some(item => item.id === lastAdded) && <button className="text-button inline" onClick={undoAdd}>Undo</button>}</p>}
     <h3>In your room · {visibleItems.length}</h3>
     {visibleItems.length === 0 ? <p>Nothing yet.</p> : <div className="placed-items">{visibleItems.map(item => <button className="secondary" key={item.id} aria-pressed={selectedId === item.id} onClick={() => select(item.id)}><span>{labels.get(item.id)}<small>{formatSize(furnitureAsset(item).width, furnitureAsset(item).depth, unit)} · {formatLength(furnitureAsset(item).height, unit)} high</small></span><span>{selectedId === item.id ? 'Selected' : 'Select'}</span></button>)}</div>}

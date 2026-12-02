@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 import sample from '../src/assets/sample-room.json' with { type: 'json' };
 
 const savedRooms = page => page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces')));
@@ -17,7 +18,7 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-3d.png') });
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-2d.png') });
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   const saved = (await savedRooms(page))[0];
@@ -28,12 +29,13 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await page.locator('.placed-items button').nth(1).click();
   await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue('45');
   await page.getByRole('slider', { name: /Rotation/ }).fill('75');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
-  await page.locator('header').getByRole('button', { name: /Create a space/ }).click();
+  await saveRoom(page);
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.locator('main').getByRole('button', { name: /Create a space/ }).click();
   await page.getByRole('button', { name: 'open the sample room' }).click();
   await page.locator('.placed-items button').nth(1).click();
   await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue('45');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const rooms = await savedRooms(page);
   expect(rooms).toHaveLength(2);
   expect(rooms[0].id).not.toBe(saved.id);

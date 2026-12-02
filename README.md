@@ -38,7 +38,7 @@ The initial stack is React and Vite, with plain CSS and JavaScript. Use two-spac
 
 ## Current behavior and limits
 
-Navigation supports browser Back/Forward and direct hash URLs. Room changes remain in memory across journey steps. Save space persists a room in localStorage; reopen it through My spaces after reloading. Starting a new space resets the active draft; unsaved drafts do not survive reloads. There are no accounts or cloud storage.
+Navigation supports browser Back/Forward and direct hash URLs. Room changes remain in memory across journey steps. Save to my spaces on the Save & share step persists a room in localStorage; reopen it through My spaces after reloading. Starting a new space resets the active draft; unsaved drafts do not survive reloads. There are no accounts or cloud storage.
 
 Floor plans can be JPG, PNG or PDF, up to 10 MB. PDFs are turned into an image of their first page with pdf.js (loaded only when a PDF is uploaded). Images are resized to at most 1600 pixels on their longest edge and kept as a compact copy in local saves and JSON exports. Files are not sent to a server. The plan is sized automatically (see Floor plans in 2D and 3D): from its doorways, then from the room sizes printed on it when the plan is sharp enough to read. The room's floor is a rectangle; walls found on the plan are built inside it, with doorways as gaps. Doors and windows are not modeled as objects.
 
@@ -65,7 +65,7 @@ In Furnish, add each of the seven furniture types and inspect its geometry in 3D
 
 ## Saved-spaces library
 
-My spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Duplicate makes an independent copy named “(copy)”, and Delete asks for confirmation on the card before removing a project. Create a space is available in the header and grid. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
+My spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Duplicate makes an independent copy named “(copy)”, and Delete asks for confirmation on the card before removing a project. Create a space is available from the page heading. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
 
 Manual checks: save two rooms with different names; verify previews and dates, search and clear, switch sort order, and reopen each room. Check the empty state in a browser with no saved projects, then inspect the layout at mobile and desktop widths.
 
@@ -101,7 +101,7 @@ Manual checks: apply each preset; enter decimal dimensions; clear a field and en
 
 ## Saving and reopening projects
 
-Use Save space in the editor (or Save to my spaces in Share) to persist applied dimensions, furniture IDs/types/positions/rotations, finishes, name, and reference image in this browser. The editor confirms successful writes and shows the last-saved time. Repeated saves update the same project ID.
+Use Save to my spaces on the Save & share step to persist applied dimensions, furniture IDs/types/positions/rotations, finishes, name, and reference image in this browser. The editor confirms successful writes and shows the last-saved time. Repeated saves update the same project ID.
 
 Open My spaces and select Open space to load the latest stored project into Furnish. The restored layout is independent of the saved snapshot: further edits require another save. The library refreshes on entry and when another tab changes browser storage. Reload the page and reopen a card to continue working; unsaved drafts are not restored automatically. Data is specific to this browser and site address, with no account/cloud sync.
 
@@ -111,7 +111,7 @@ Manual verification: create two rooms with different dimensions and furniture ar
 
 ## Editor actions
 
-The Furnish & style header has a single Save space button, and Save & share has Save to my spaces. Saving shows feedback above the workspace; a failed save keeps your edits and stays on the page. Use My spaces in the main navigation to leave.
+Saving is available only on the Save & share step, through Save to my spaces. Saving shows feedback above the workspace; a failed save keeps your edits and stays on the page. Use My spaces in the main navigation to leave.
 
 In Furnish, Add object focuses the furniture catalog. The selected-object toolbar shows the current piece and angle, with Rotate left/right (45°) and Delete object actions; these are disabled until an object is selected. The sidebar also offers a continuous rotation slider and explicit delete button. Undo delete restores the most recently deleted item and its position during the current editor visit. Desktop layouts keep the workspace visible while scrolling through controls.
 
@@ -211,7 +211,7 @@ The size estimate and the printed-size reader were checked against six real apar
 
 ### Furniture catalog
 
-The catalog covers the pieces apartment checklists (Redfin, Apartment Therapy, Crate & Barrel) list first, grouped as Living room, Bedroom, Kitchen & dining and Decor: couch, sectional, loveseat, armchair, coffee table, side table, TV stand with a 55 in TV, bookshelf; twin, full, queen and king beds, nightstand, dresser, wardrobe; tables for four and six, a round table, chair, counter stool, kitchen island, refrigerator; an 8 × 10 ft rug, floor lamp and plant. Sizes are common US retail sizes (Bassett, Wayfair, Raymour & Flanigan and Sleep Foundation guides), listed in `src/room/furniture.js`. Models are built in code (`src/assets/furniture.js`) with top-down drawings for 2D (`src/components/FurnitureTopView.jsx`); loveseat, twin/full/king beds and the six-seat table reuse the couch, bed and table models at their own sizes. The rug is `flat`: furniture can stand on it without overlap warnings, and it's drawn underneath in 2D.
+The catalog covers the pieces apartment checklists (Redfin, Apartment Therapy, Crate & Barrel) list first, grouped as Living room, Bedroom, Kitchen & dining and Decor: couch, sectional, loveseat, armchair, coffee table, side table, TV stand with a 55 in TV, bookshelf; twin, full, queen and king beds, nightstand, dresser, wardrobe; tables for four and six, a round table, chair, counter stool, kitchen island, refrigerator; an 8 × 10 ft rug, floor lamp, plant and a framed painting on an easel. Sizes are common US retail sizes (Bassett, Wayfair, Raymour & Flanigan and Sleep Foundation guides), listed in `src/room/furniture.js`. Models are built in code (`src/assets/furniture.js`) with top-down drawings for 2D (`src/components/FurnitureTopView.jsx`); loveseat, twin/full/king beds and the six-seat table reuse the couch, bed and table models at their own sizes. The rug is `flat`: furniture can stand on it without overlap warnings, and it's drawn underneath in 2D.
 
 ## Focusing a room while decorating
 
@@ -242,4 +242,4 @@ Named locations now guide room focus. Each enabled label produces a distinct pic
 
 Changing **Room size → Apply dimensions** or choosing a size preset now scales the floor-plan image and detected walls with the floor, independently in width and length. Plan offsets scale too, preserving the same crop and alignment in 2D and 3D. User-named focus points follow the plan; furniture retains its real-world dimensions. Height-only edits leave the drawing unchanged. The original image aspect is retained in `plan.imageAspect` so returning to plan setup preserves the crop after a nonuniform resize. Verification: `node --test src/room/resize.test.js` and `npm run test:e2e -- tests/plan-resize.spec.js`.
 
-In the 3D editor, **Search rooms** filters focus rooms by room or group name. Choose **Group by → Custom groups** to organize the list and picker under saved group headings. Select room checkboxes (or **Select visible rooms**), enter an existing or new **Group name**, then choose **Group selected**. Each room belongs to one custom group; assigning another group moves it, and **Remove from group** leaves it ungrouped. Searching does not clear the current focus or hidden selections. Use **Save space** to retain memberships; grouping does not merge room geometry. Verify with `npm run test:e2e -- tests/room-groups.spec.js`.
+In the 3D editor, the room list under the view shows the same focus rooms as **Focus on room**. Pick a room from the list or the picker to move the camera there, and choose **All rooms** to see the whole layout. The list is in name order and scrolls when a plan has many named rooms. Verify with `npm run test:e2e -- tests/room-list.spec.js`.

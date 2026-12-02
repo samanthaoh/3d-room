@@ -66,6 +66,13 @@ const drawings = {
       return <ellipse key={index} cx="25" cy="13" rx="5.5" ry={9 + (index % 3)} fill={fill} transform={`rotate(${angle} 25 25)`}/>;
     })}
   </>,
+  painting: color => <>
+    <rect x="0.5" y="0.5" width="89" height="29" rx="1" fill={OAK_EDGE}/>
+    <rect x="3" y="2.5" width="84" height="25" fill={LINEN}/>
+    <rect x="8" y="5" width="22" height="20" fill={color}/>
+    <circle cx="50" cy="15" r="8" fill="#c98f6e"/>
+    <rect x="66" y="7" width="14" height="16" fill={OAT}/>
+  </>,
 };
 
 Object.assign(drawings, {

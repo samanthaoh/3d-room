@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 
 const canvas = page => page.locator('.room-3d canvas');
 const piece = page => page.getByRole('group', { name: 'Selected piece' });
 async function savedRoom(page) {
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page, { returnToFurnish: true });
   return page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
 }
 async function addCouch(page) {

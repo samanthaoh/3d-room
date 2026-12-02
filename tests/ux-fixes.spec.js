@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 
 const savedRooms = page => page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces') || '[]'));
 
@@ -17,7 +18,7 @@ test('feet typed into metre fields can be switched to feet, and the unit is reme
   await expect(page.locator('.room-area')).toContainText('120 sq ft');
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await expect(page.locator('.canvas-foot')).toContainText('12 × 10 ft');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   expect((await savedRooms(page))[0]).toMatchObject({ width: 3.6576, depth: 3.048, height: 2.7 });
   await page.reload();
   await page.goto('/#walls');
@@ -52,7 +53,7 @@ test('saved spaces can be duplicated and deleted after confirming', async ({ pag
   await page.goto('/#walls');
   await page.getByLabel('Space name').fill('Guest room');
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate Guest room' }).click();
   await expect(page.getByRole('heading', { name: 'Guest room (copy)' })).toBeVisible();

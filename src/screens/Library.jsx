@@ -32,7 +32,7 @@ export default function Library({ spaces, start, open, remove, duplicate, notice
       </div>
     </div>
     {spaces.length === 0 ? storageError ? null : <div className="library-empty">
-      <div className="empty-room-icon" aria-hidden="true">⌂</div><span className="eyebrow">A BLANK CANVAS, A FRESH START</span><h2>Make space for your first idea.</h2><p>Start with a floor plan or a sample room.<br/>Save your design and it will be waiting right here.</p><button onClick={start}>Create your first space →</button>
+      <div className="empty-room-icon" aria-hidden="true">⌂</div><span className="eyebrow">A BLANK CANVAS, A FRESH START</span><h2>Make space for your first idea.</h2><p>Use <strong>Create a space</strong> above to start with a floor plan or a sample room.<br/>Save your design and it will be waiting right here.</p>
       <div className="empty-journey"><span>01 &nbsp; Plan your room</span><span>02 &nbsp; Make it yours</span><span>03 &nbsp; Save for later</span></div>
     </div> : projects.length === 0 ? <div className="library-no-results" role="status"><h2>No spaces found.</h2><p>Try a different room name to find your project.</p><button className="secondary" onClick={() => setQuery('')}>Clear search</button></div> : <div className="library-grid">
       {projects.map(room => <article className="project-card" key={room.id}>
@@ -43,7 +43,6 @@ export default function Library({ spaces, start, open, remove, duplicate, notice
             : <div className="project-actions"><button className="text-button" onClick={() => duplicate(room)} aria-label={`Duplicate ${room.name || 'Untitled space'}`}>Duplicate</button><button className="text-button danger-text" onClick={() => setConfirmingId(room.id)} aria-label={`Delete ${room.name || 'Untitled space'}`}>Delete</button></div>}
         </div>
       </article>)}
-      {!query.trim() && <button className="new-space-card" onClick={start}><span aria-hidden="true">+</span><strong>A new possibility</strong><small>Create another space</small></button>}
     </div>}
     {spaces.length > 0 && <p className="library-count" role="status">Showing {projects.length} of {spaces.length} saved {spaces.length === 1 ? 'space' : 'spaces'}</p>}
   </section>;

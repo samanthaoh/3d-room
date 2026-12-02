@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 
 const fixture = {
   schemaVersion: 1, id: 'resize-plan', name: 'Resize plan', width: 6, depth: 4, height: 2.7,
@@ -37,7 +38,7 @@ test('manual dimensions stretch the floor plan in 2D and 3D and persist its plac
   await expect.poll(async () => { const bounds = await page.locator('.room-scene').boundingBox(); return bounds.width / bounds.height; }).toBeCloseTo(9 / 8, 2);
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await expect(page.locator('.room-3d canvas')).toBeVisible();
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
   expect(saved.plan.widthM).toBe(12);
   expect(saved.plan.aspect).toBe(1);

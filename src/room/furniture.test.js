@@ -6,7 +6,7 @@ import { createFurnitureModel } from '../assets/furniture.js';
 import { createRoom, saveSpace, readSpaces } from './model.js';
 
 test('every model rests on the floor and matches its catalog dimensions', () => {
-  assert.equal(furnitureCatalog.length, 25);
+  assert.equal(furnitureCatalog.length, 26);
   assert.equal(new Set(furnitureCatalog.map(asset => asset.type)).size, furnitureCatalog.length);
   for (const asset of furnitureCatalog) {
     const model = createFurnitureModel(asset.type);

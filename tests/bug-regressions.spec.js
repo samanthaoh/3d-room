@@ -1,15 +1,18 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 
 const canvas = page => page.locator('.room-3d canvas');
 
-test('renaming and saving do not replace the active 3D canvas', async ({ page }) => {
+test('renaming keeps the active 3D canvas and saving keeps the room', async ({ page }) => {
   await page.goto('/#furnish');
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await canvas(page).evaluate(element => { window.originalRoomCanvas = element; });
   await page.getByLabel('Space name').fill('Renamed room');
   expect(await canvas(page).evaluate(element => element === window.originalRoomCanvas)).toBe(true);
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
-  expect(await canvas(page).evaluate(element => element === window.originalRoomCanvas)).toBe(true);
+  await saveRoom(page);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
+  expect(saved).toMatchObject({ name: 'Renamed room' });
+  expect(saved.furniture).toHaveLength(1);
 });
 
 test('WebGL context loss shows recovery guidance and restoration makes controls usable again', async ({ page }) => {
@@ -25,7 +28,7 @@ test('WebGL context loss shows recovery guidance and restoration makes controls 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reset view' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset view' }).click();
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0].furniture.length)).toBe(1);
 });
 
@@ -41,7 +44,7 @@ test('unavailable WebGL still permits arranging and saving through 2D', async ({
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await page.getByRole('button', { name: 'Add couch to room' }).click();
   await page.getByRole('slider', { name: /Horizontal/ }).fill('45');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0].furniture[0].x)).toBe(45);

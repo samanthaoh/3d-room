@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { furnitureFitsWalls } from '../src/room/collision.js';
 
@@ -10,7 +11,7 @@ const room = {
   furniture: [{ id: 'chair', type: 'chair', x: 20, y: 40, rotation: 0 }],
 };
 async function saved(page) {
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page, { returnToFurnish: true });
   return page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
 }
 test.beforeEach(async ({ page }) => {

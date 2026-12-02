@@ -32,6 +32,7 @@ export const furnitureCatalog = [
   { type: 'rug', name: 'Rug 8 x 10 ft', room: 'Decor', width: 2.44, depth: 3.05, height: 0.01, color: '#d9cbb4', symbol: '▦', flat: true },
   { type: 'floorLamp', name: 'Floor lamp', room: 'Decor', width: 0.41, depth: 0.41, height: 1.63, color: '#f3efe6', symbol: '✺' },
   { type: 'plant', name: 'Potted plant', room: 'Decor', width: 0.5, depth: 0.5, height: 1.1, color: '#6c8852', symbol: '✳' },
+  { type: 'painting', name: 'Painting', room: 'Decor', width: 0.9, depth: 0.3, height: 0.8, color: '#8fa488', symbol: '▭' },
 ];
 export function getFurniture(type) {
   return furnitureCatalog.find(asset => asset.type === type);

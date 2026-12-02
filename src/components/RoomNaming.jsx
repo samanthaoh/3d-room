@@ -67,7 +67,7 @@ export default function RoomNaming({ room, areas, update, close }) {
           <div className="actions"><button type="submit">Apply name</button><button type="button" className="secondary" onClick={() => { setDraft(null); setError(''); }}>Cancel</button></div>
           {labels.some(label => label.id === draft.id) && <button type="button" className="text-button" onClick={() => { update({ roomLabels: labels.filter(label => label.id !== draft.id) }); setDraft(null); }}>Remove label</button>}
         </form> : <p role="status">{labels.length ? `${labels.length} ${labels.length === 1 ? 'room labeled' : 'rooms labeled'}. Click another room to name it.` : 'Click a room on the plan to start naming.'}</p>}
-        <p>Use <strong>Save space</strong> when you’re done to keep your room names.</p>
+        <p>Save your space on the <strong>Save &amp; share</strong> step to keep your room names.</p>
       </div>
     </div>
   </dialog>;

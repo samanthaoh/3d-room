@@ -150,7 +150,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
     {namingRooms && furnishing && room.referenceImage && <RoomNaming room={room} areas={areas} update={update} close={() => setNamingRooms(false)}/>}
     <div className="editor-heading">
       <div><h1>{title[0]}</h1><p>{title[1]}</p><small className="editor-save-state">{room.updatedAt ? `Last saved ${new Date(room.updatedAt).toLocaleString()}` : 'Not saved yet'}</small></div>
-      {furnishing && <div className="editor-primary-actions"><button onClick={save}>Save space</button></div>}
+      {!furnishing && <div className="editor-primary-actions"><button onClick={save}>Save to my spaces</button></div>}
     </div>
     <p className="editor-feedback" role="status">{notice}</p>
     {room.referenceImage && !room.plan && <div className="scale-banner">
@@ -166,11 +166,11 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
             {furnishing && room.referenceImage && <button className="secondary wall-toggle" onClick={() => setNamingRooms(true)}>Name rooms on plan</button>}
 
             {furnishing && focusedRoom && <button className="secondary wall-toggle" onClick={() => setFocus(null)}>All rooms</button>}
-            {furnishing && !flat && <button className="secondary wall-toggle" aria-pressed={showWalls} onClick={() => setShowWalls(value => !value)}>Walls {showWalls ? 'on' : 'off'}</button>}
+            {furnishing && !flat && <button type="button" className="secondary wall-toggle wall-switch" aria-pressed={showWalls} aria-label={`Walls ${showWalls ? 'on' : 'off'}`} onClick={() => setShowWalls(value => !value)}>Walls<span className="wall-switch-track" aria-hidden="true"><span/></span></button>}
             <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
           </div>
         </div>
-        {furnishing && !flat && <RoomNavigator room={room} rooms={focusAreas.regions} focusedRoom={focusedRoom} onFocus={id => { setFocus(id === '' ? null : { geometryKey, id }); setSelectedId(null); }} update={update} reading={needsLabels && !labelStatus.startsWith('Could not')}/>}
+        {furnishing && !flat && <RoomNavigator room={room} rooms={focusAreas.regions} focusedRoom={focusedRoom} onFocus={id => { setFocus(id === '' ? null : { geometryKey, id }); setSelectedId(null); }} reading={needsLabels && !labelStatus.startsWith('Could not')}/>}
         {furnishing && (actionMessage || deleted) && <p className="object-feedback" role="status">{actionMessage}{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</p>}
         {flat
           ? <RoomPreview room={room} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
@@ -179,7 +179,9 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       </section>
       {furnishing && selected && <SelectedPiece room={room} item={selected} change={patch => transformItem(selected.id, patch)}/>}
       </div>
-      <aside className="panel controls">
+      <div className="workspace-side">
+        {furnishing && <button className="continue-share" onClick={() => navigate('share')}>Continue to save &amp; share →</button>}
+        <aside className="panel controls">
         {furnishing && focusedRoom ? <label>Room name<input ref={roomNameInput} aria-label="Focused room name" maxLength={80} value={focusedRoom.sourceLabelId ? (labelNameDraft?.id === focusedRoom.sourceLabelId ? labelNameDraft.value : room.roomLabels.find(label => label.id === focusedRoom.sourceLabelId).name) : room.roomNames?.[focusedRoom.key] ?? focusedRoom.name} onChange={event => {
           if (focusedRoom.sourceLabelId) {
             const name = event.target.value;
@@ -230,15 +232,15 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
         </> : <>
           <h3>Save &amp; share</h3>
           <p>{pieces} {pieces === 1 ? 'piece' : 'pieces'} · {formatArea(floorArea(room), unit)}</p>
-          <button onClick={save}>Save to my spaces</button>
           <button className="secondary" onClick={download}>Download room JSON ↓</button>
           <p className="notice">The download is a JSON data file with your room's size, colors, furniture and plan. Image and link sharing aren't available yet.</p>
         </>}
-      </aside>
+        </aside>
+      </div>
     </div>
     <div className="step-footer">
       {furnishing
-        ? <><button className="secondary" onClick={() => navigate('upload')}>← Your room</button><button onClick={() => navigate('share')}>Continue to save &amp; share →</button></>
+        ? <button className="secondary" onClick={() => navigate('upload')}>← Your room</button>
         : <><button className="secondary" onClick={() => navigate('furnish')}>← Furnish &amp; style</button><button onClick={() => navigate('library')}>View saved spaces →</button></>}
     </div>
   </>;

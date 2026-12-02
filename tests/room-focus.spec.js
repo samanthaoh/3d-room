@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { saveRoom } from './save-room.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 
 const wall = (a, b) => ({ a, b, t: 0.015 });
@@ -50,7 +51,7 @@ test('floor clicks focus rooms in 3D while 2D remains a full-layout preview', as
   await expect(page.locator('.room-3d-help')).toContainText('Room 1 focused');
   await page.getByRole('button', { name: 'Reset view' }).click();
   await expect(picker).toHaveValue('');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
   expect(saved.planWalls).toEqual(room.planWalls);
   expect(saved.furniture).toEqual([]);
@@ -80,7 +81,7 @@ test('room names update independently without replacing the canvas and survive r
   await name.press('Tab');
   await expect(name).toHaveValue('Room 1');
   await name.fill('Kitchen');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.reload();
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open Two rooms' }).click();
@@ -128,7 +129,7 @@ test('reviewing room use removes bathrooms from focus and saves that choice', as
   await expect(picker.locator('option')).toHaveCount(2);
   await expect(picker).toHaveValue('');
   await expect(page.getByRole('combobox', { name: 'Space type for Bathroom 1', exact: true })).toHaveValue('bathroom');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.reload();
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open Two rooms' }).click();
@@ -163,7 +164,7 @@ test('local OCR excludes labeled bathrooms and laundry even when saved as rooms'
   await expect(page.getByRole('combobox', { name: 'Focus on room' }).locator('option')).toHaveCount(2);
   await expect(page.getByRole('combobox', { name: 'Space type for Bathroom 1', exact: true })).toHaveValue('bathroom');
   await expect(page.getByRole('combobox', { name: 'Space type for Laundry 1', exact: true })).toHaveValue('laundry');
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   const evidence = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0].spaceEvidence);
   expect(Object.values(evidence).map(item => item.kind).sort()).toEqual(['bathroom', 'laundry', 'room']);
 });
@@ -191,7 +192,7 @@ test('clicking the original plan creates editable room names that survive reopen
   await dialog.getByRole('button', { name: 'Close room naming', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Focus on room' }).locator('option')).toContainText(['All rooms', 'Guest bedroom']);
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.reload();
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open Two rooms' }).click();
@@ -236,7 +237,7 @@ test('named rooms become distinct persistent focus spots despite merged detectio
   expect((await page.locator('.room-3d canvas').screenshot()).equals(first)).toBe(false);
   await page.getByRole('textbox', { name: 'Focused room name' }).fill('Office');
   await expect(picker.locator('option')).toHaveText(['All rooms', 'Bedroom A', 'Office']);
-  await page.getByRole('button', { name: 'Save space', exact: true }).click();
+  await saveRoom(page);
   await page.reload();
   await page.getByRole('link', { name: 'My spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open Merged plan' }).click();

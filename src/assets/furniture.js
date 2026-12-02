@@ -429,11 +429,29 @@ function buildFridge(group, asset) {
   add(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 12), dark, 0, 0.5, 0.385, [0, 0, Math.PI / 2]);
 }
 
+function buildPainting(group, asset) {
+  const { box, add, leg } = builder(group);
+  const frame = materials.paint('#3c4a3e');
+  const canvas = materials.paint('#f7f3e8');
+  const oak = materials.oak();
+  // A leaning framed canvas resting on a small oak easel.
+  leg(-0.32, -0.08, 0.76, 0.015, 0.012, oak);
+  leg(0.32, -0.08, 0.76, 0.015, 0.012, oak);
+  box(0.64, 0.02, 0.02, 0, 0.25, -0.08, oak, 0.002);
+  box(0.4, 0.025, 0.08, 0, 0.1, 0.08, oak, 0.003);
+  const lean = [-0.08, 0, 0];
+  box(0.9, 0.7, 0.04, 0, 0.44, 0.02, frame, 0.008, lean);
+  box(0.8, 0.6, 0.012, 0, 0.44, 0.043, canvas, 0.002, lean);
+  box(0.22, 0.3, 0.006, -0.2, 0.42, 0.051, materials.paint(asset.color), 0.001, lean);
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.006, 32), materials.paint('#c98f6e'), 0.06, 0.43, 0.051, [Math.PI / 2 - 0.08, 0, 0]);
+  box(0.14, 0.28, 0.006, 0.25, 0.46, 0.051, materials.paint('#d9cbb4'), 0.001, lean);
+}
+
 const builders = {
   sofa: buildSofa, loveseat: buildSofa, sectional: buildSectional, armchair: buildArmchair, coffeeTable: buildCoffeeTable, sideTable: buildSideTable, tvStand: buildTvStand,
   bed: buildBed, twinBed: buildBed, fullBed: buildBed, kingBed: buildBed, nightstand: buildNightstand, dresser: buildDresser, wardrobe: buildWardrobe, bookshelf: buildBookshelf,
   table: buildTable, diningTable6: buildTable, roundTable: buildRoundTable, chair: buildChair, barStool: buildBarStool, kitchenIsland: buildKitchenIsland, fridge: buildFridge,
-  rug: buildRug, floorLamp: buildFloorLamp, plant: buildPlant,
+  rug: buildRug, floorLamp: buildFloorLamp, plant: buildPlant, painting: buildPainting,
 };
 
 export function createFurnitureModel(type, dimensions = {}) {

@@ -84,7 +84,8 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole('slider', { name: /Vertical/ })).toHaveValue(String(item.y));
       await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue(String(item.rotation));
     }
-    await page.locator('header').getByRole('button', { name: /Create a space/ }).click();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.locator('main').getByRole('button', { name: /Create a space/ }).click();
     await expect(page).toHaveURL(/#upload$/);
     await expect(reference(page)).toHaveCount(0);
     await expect(page.getByText('Drop your floor plan here')).toBeVisible();
@@ -167,7 +168,8 @@ test('starting another project during image preparation cannot attach the previo
   });
   await uploadPlan(page);
   await expect(page.getByRole('button', { name: 'Continue to furnish & style' })).toBeDisabled();
-  await page.locator('header').getByRole('button', { name: /Create a space/ }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.locator('main').getByRole('button', { name: /Create a space/ }).click();
   await expect(page.getByRole('button', { name: 'Continue to furnish & style' })).toBeEnabled();
   await page.waitForTimeout(800);
   await expect(reference(page)).toHaveCount(0);
