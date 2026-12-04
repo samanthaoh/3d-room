@@ -13,7 +13,8 @@ async function addCouch(page) {
   await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
 }
 async function centerPoint(page) {
-  await canvas(page).scrollIntoViewIfNeeded();
+  // The 3D view rebuilds its canvas after a step change, so retry if it is replaced mid-scroll.
+  await expect(async () => canvas(page).scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   const rect = await canvas(page).boundingBox();
   const camera = new PerspectiveCamera(45, rect.width / rect.height, 0.1, 300);
   // Mirrors the reset view in Room3D.jsx.
@@ -92,23 +93,25 @@ test('3D furniture dragging moves a piece, and the handle above it turns it in p
 test('placement, independent selection, rotation, deletion and undo persist across reload', async ({ page }) => {
   await addCouch(page);
   await page.getByRole('button', { name: 'Add couch to room' }).click();
-  await page.getByRole('slider', { name: /Horizontal/ }).fill('65');
+  // Keep the second couch inside the walls with room to turn it 45°.
+  await page.getByRole('slider', { name: /Horizontal/ }).fill('45');
+  await page.getByRole('slider', { name: /Vertical/ }).fill('50');
   await piece(page).getByRole('button', { name: 'Turn right 45°' }).click();
   let room = await savedRoom(page);
   expect(room.furniture).toHaveLength(2);
   expect(room.furniture[0].rotation).toBe(0);
-  expect(room.furniture[1]).toMatchObject({ x: 65, rotation: 45 });
+  expect(room.furniture[1]).toMatchObject({ x: 45, y: 50, rotation: 45 });
   await piece(page).getByRole('button', { name: 'Delete piece' }).click();
   expect((await savedRoom(page)).furniture).toEqual([room.furniture[0]]);
   await page.getByRole('button', { name: 'Undo delete' }).click();
   expect((await savedRoom(page)).furniture).toEqual(room.furniture);
   await page.reload();
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open My living room' }).click();
   await expect(page.getByRole('heading', { name: 'In your room · 2' })).toBeVisible();
   await page.locator('.placed-items button').nth(1).click();
   await expect(page.getByRole('slider', { name: /Rotation/ })).toHaveValue('45');
-  await expect(page.getByRole('slider', { name: /Horizontal/ })).toHaveValue('65');
+  await expect(page.getByRole('slider', { name: /Horizontal/ })).toHaveValue('45');
 });
 
 test('canceled 3D drag restores the transform', async ({ page }) => {

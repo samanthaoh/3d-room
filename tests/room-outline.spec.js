@@ -33,7 +33,7 @@ test('custom concave outline updates both views and survives resize and save/reo
   await expect(page.locator('.room-3d canvas')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('custom-outline-3d.png'), fullPage: true });
   await page.reload();
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open My living room' }).click();
   await page.getByRole('link', { name: /Your room/ }).click();
   await page.getByRole('button', { name: 'Room size', exact: true }).click();

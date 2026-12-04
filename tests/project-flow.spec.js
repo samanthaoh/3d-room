@@ -54,12 +54,13 @@ for (const width of [1440, 390]) {
     await checkStep(page, 'share', 'Save & share');
     await page.goBack();
     await checkStep(page, 'furnish', 'Furnish & style');
-    await expect(page.getByRole('tab', { name: 'Furniture' })).toBeVisible();
+    // The editor keeps its open tab between steps, so switch back from Colors to see the furniture.
+    await page.getByRole('tab', { name: 'Furniture' }).click();
     await expect(page.getByRole('heading', { name: 'In your room · 2' })).toBeVisible();
     await page.goForward();
     await checkStep(page, 'share', 'Save & share');
-    await page.getByRole('button', { name: 'Save to my spaces' }).click();
-    await expect(page.getByRole('status')).toContainText('saved. Reopen it from My spaces.');
+    await page.getByRole('button', { name: 'Save to My Spaces' }).click();
+    await expect(page.getByRole('status')).toContainText('saved. Reopen it from My Spaces.');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('3d-room.spaces'))[0]);
     expect(saved).toMatchObject({ name: 'My complete project', source: 'studio-plan.png', referenceImage: imageData, width: 6, depth: 5, wallColor: '#ccddee', floorColor: '#bbaacc' });
     expect(saved.furniture.map(({ type, x, y, rotation }) => ({ type, x, y, rotation }))).toEqual([
@@ -111,34 +112,22 @@ test('measuring one wall sizes the room around the walls found on the plan and p
   const plan = page.getByRole('img', { name: 'Uploaded floor plan: flat.png' });
   await expect(plan).toBeVisible();
   await expect.poll(() => plan.evaluate(img => img.naturalWidth)).toBe(1000);
-  // With no inside walls to size it from, the plan asks for the home's width instead.
-  await expect(page.getByText('We couldn’t work out this plan’s size on its own.')).toBeVisible();
+  // With no inside walls to size it from, the plan asks for the home's floor area instead.
+  await expect(page.getByText('We couldn’t size this plan automatically.')).toBeVisible();
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Type your home’s width, like 8.7 m.');
-  // Square footage from a listing works too: the box around the outer walls is taken as about
-  // 1.2 times the listed floor area, so 41.18 m² gives the 810 x 610 px outline 8.1 x 6.1 m.
-  await page.getByRole('button', { name: 'Square footage' }).click();
-  await page.getByLabel('Your home’s floor area, from the listing or lease').fill('41.18 m²');
+  await expect(page.getByRole('alert')).toHaveText('Type your home’s floor area, like 60 m².');
+  // The box around the outer walls is taken as about 1.2 times the listed floor area, so
+  // 41.18 m² gives the 810 x 610 px outline (on the outer faces of the walls) 8.1 x 6.1 m.
+  await page.getByLabel('Floor area, from the listing').fill('41.18 m²');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.locator('.size-result')).toContainText('Set from the floor area you entered.');
+  await expect(page.locator('.size-result')).toContainText('From the floor area you entered');
   await expect(page.locator('.outline-size')).toContainText('8.1 × 6.1 m');
-  await page.getByRole('button', { name: 'Size looks off? Enter the width or square footage' }).click();
-  await page.getByRole('button', { name: 'Width', exact: true }).click();
-  await page.getByLabel('Your home’s width, left to right').fill('8.1 m');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.locator('.size-result')).toContainText('Set from the width you entered.');
-  // The outline starts on the outer faces of the walls found on the plan: 810 x 610 px.
-  await expect(page.locator('.walls-status')).toHaveText('4 walls on the plan.');
-  await expect(page.locator('.outline-size')).toContainText('8.1 × 6.1 m');
-  const room = async () => page.evaluate(() => document.querySelector('.outline-size').textContent);
-  // Keyboard users can nudge the outline too: 1% of the plan is 10 px, or 0.1 m.
-  await page.getByText('Fix the outline or walls').click();
-  await page.getByRole('button', { name: 'Adjust the outline' }).click();
-  await page.getByLabel('Move the front-right corner with arrow keys').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(room).toContain('8.2 × 6.1 m');
-  await page.keyboard.press('ArrowLeft');
-  await page.getByRole('button', { name: 'Done' }).click();
+  // Only the floor area can be typed: there is no width option, and no outline or wall editors.
+  await page.getByRole('button', { name: 'Edit floor area' }).click();
+  await expect(page.getByRole('button', { name: 'Width', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit walls' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Adjust outline' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Continue to furnish', exact: true }).click();
   await expect(page.locator('.canvas-foot')).toContainText('8.1 × 6.1 m');
   await page.getByRole('button', { name: '2D', exact: true }).click();
@@ -148,7 +137,7 @@ test('measuring one wall sizes the room around the walls found on the plan and p
   expect(style.width).toBeCloseTo(1000 / 8.1, 1);
   await expect(page.locator('.plan-walls polygon')).toHaveCount(4);
   await page.getByRole('tab', { name: 'Plan' }).click();
-  await expect(page.getByText('Its size is set from the width you entered.')).toBeVisible();
+  await expect(page.getByText('Its size is set from the floor area you entered.')).toBeVisible();
   await page.getByLabel('Show the plan picture on the floor').uncheck();
   await expect(page.locator('.floor-plan')).toHaveCount(0);
   await page.getByLabel('Show the plan picture on the floor').check();
@@ -177,7 +166,7 @@ test('starting another project during image preparation cannot attach the previo
   await expect(page.getByRole('status').filter({ hasText: 'Preparing' })).toHaveCount(0);
 });
 
-test('walls found on a listing plan are built in the room, can be fixed by hand, and block furniture', async ({ page }) => {
+test('walls found on a listing plan are built in the room and block furniture', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto('/#upload');
   // Thick outer walls, a bedroom wall and a kitchen wall each with a doorway, plus a door arc,
@@ -194,30 +183,15 @@ test('walls found on a listing plan are built in the room, can be fixed by hand,
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await page.getByLabel('Choose a floor plan').setInputFiles({ name: 'listing.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
-  const status = page.locator('.walls-status');
-  await expect(status).toHaveText('8 walls on the plan.');
+  const status = page.locator('.found-walls polygon');
+  await expect(status).toHaveCount(8);
   // Its doorways and inside walls size it automatically.
-  await expect(page.locator('.size-result')).toContainText('Estimated size');
-  const plan = page.getByRole('img', { name: 'Uploaded floor plan: listing.png' });
-  const box = await plan.boundingBox();
-  const at = (x, y) => ({ x: box.x + x / 1000 * box.width, y: box.y + y / 800 * box.height });
-  await page.getByRole('button', { name: 'Size looks off? Enter the width or square footage' }).click();
-  await page.getByLabel('Your home’s width, left to right').fill('8 m');
+  await expect(page.locator('.size-result')).toContainText('Estimated from the plan');
+  // A listed 40 m² makes the 800 x 600 px box around the outer walls 8 x 6 m (it is about 1.2 times the listing).
+  await page.getByRole('button', { name: 'Edit floor area' }).click();
+  await page.getByLabel('Floor area, from the listing').fill('40 m²');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(page.locator('.outline-size')).toContainText('8 × 6 m');
-  // Fix the walls by hand: delete one, draw one, then let the finder start over.
-  await page.getByText('Fix the outline or walls').click();
-  await page.getByRole('button', { name: 'Edit walls' }).click();
-  const walls = page.getByRole('group', { name: 'Walls on the plan' });
-  await walls.getByLabel('Wall 5', { exact: true }).click({ force: true });
-  await page.getByRole('button', { name: 'Delete wall' }).click();
-  await expect(status).toHaveText('7 walls on the plan.');
-  await page.getByRole('button', { name: 'Draw a wall' }).click();
-  for (const [x, y] of [[700, 112], [702, 300]]) { const point = at(x, y); await page.mouse.click(point.x, point.y); }
-  await expect(status).toHaveText('8 walls on the plan.');
-  await page.getByRole('button', { name: 'Find walls again' }).click();
-  await expect(status).toHaveText('8 walls on the plan.');
-  await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await expect(page.locator('.room-3d canvas')).toBeVisible();
   // A new couch goes to an open spot clear of the plan's walls.
@@ -227,7 +201,7 @@ test('walls found on a listing plan are built in the room, can be fixed by hand,
   await expect(page.locator('.plan-walls polygon')).toHaveCount(8);
 });
 
-test('a listing plan starts near true size from its doorways, and the home’s width makes it exact', async ({ page }) => {
+test('a listing plan starts near true size from its doorways, and the listed square footage makes it exact', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto('/#upload');
   await page.evaluate(() => localStorage.setItem('3d-room.units', 'imperial'));
@@ -247,17 +221,18 @@ test('a listing plan starts near true size from its doorways, and the home’s w
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await page.getByLabel('Choose a floor plan').setInputFiles({ name: 'listing.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
-  await expect(page.locator('.walls-status')).toHaveText('9 walls on the plan.');
-  // The plan is sized automatically, so Furnish & style shows no warning.
-  await expect(page.locator('.size-result')).toContainText('Estimated size');
+  await expect(page.locator('.found-walls polygon')).toHaveCount(9);
+  // The plan is sized automatically (from its doorways or its printed room sizes), so Furnish & style shows no warning.
+  await expect(page.locator('.size-result')).toContainText(/Estimated from the plan|printed on the plan/);
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await expect(page.locator('.scale-banner')).toHaveCount(0);
-  // If the estimate looks off, the home's width makes it exact: 780 x 580 px at 30 ft wide is 30 x 22.3 ft.
+  // If the estimate looks off, the listed square footage makes it exact: 557.7 sq ft is about
+  // 1/1.2 of the 780 x 580 px box around the outer walls, so that box is 30 x 22.3 ft.
   await page.getByRole('link', { name: /Your room/ }).click();
-  await page.getByRole('button', { name: 'Size looks off? Enter the width or square footage' }).click();
-  await page.getByLabel('Your home’s width, left to right').fill(`30'`);
+  await page.getByRole('button', { name: 'Edit square footage' }).click();
+  await page.getByLabel('Square footage, from the listing').fill('557.7 sq ft');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.locator('.size-result')).toContainText('Set from the width you entered.');
+  await expect(page.locator('.size-result')).toContainText('From the square footage you entered');
   await expect(page.locator('.outline-size')).toContainText('30 × 22.3 ft');
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   // A queen-size bed can be placed in the bedroom.

@@ -1,4 +1,5 @@
-import RoomNavigator from '../components/RoomNavigator';
+import RoomFocus from '../components/RoomFocus';
+import { flyToSpaces } from '../components/saveFlight';
 import { labelIsFocus, roomFocusSpots } from '../room/focusSpots.js';
 import RoomNaming from '../components/RoomNaming';
 import { readSpaceEvidence } from '../room/readPlan.js';
@@ -25,10 +26,12 @@ function PlanControls({ room, update, navigate }) {
     <h3>Your floor plan</h3>
     <label className="check-row"><input type="checkbox" checked={visible} onChange={event => update({ planOpacity: event.target.checked ? lastOpacity : 0 })}/>Show the plan picture on the floor</label>
     <label>Plan strength · {Math.round(shown * 100)}%<input type="range" min="10" max="100" step="5" value={Math.round(shown * 100)} disabled={!visible} onChange={event => { const value = Number(event.target.value) / 100; setLastOpacity(value); update({ planOpacity: value }); }}/></label>
-    <p className="notice">{room.planWalls?.items?.length ? `${room.planWalls.items.length} walls from your plan are built in 3D; the picture under them is a faint guide. ` : ''}{room.plan?.estimated ? 'Its size was worked out automatically from your plan.' : room.plan ? 'Its size is set from the width you entered.' : 'Your plan isn’t sized yet, so it’s squeezed into the room.'}</p>
-    <button className="secondary" onClick={() => navigate('upload')}>{room.plan ? 'Change the size or outline' : 'Set the size'}</button>
+    <p className="notice">{room.planWalls?.items?.length ? `${room.planWalls.items.length} walls from your plan are built in 3D; the picture under them is a faint guide. ` : ''}{room.plan?.estimated ? 'Its size was worked out automatically from your plan.' : room.plan ? `Its size is set from the ${{ area: 'floor area you entered', labels: 'room sizes printed on your plan' }[room.plan.from] ?? 'size you entered'}.` : 'Your plan isn’t sized yet, so it’s squeezed into the room.'}</p>
+    <button className="secondary" onClick={() => navigate('upload')}>{room.plan ? 'Edit square footage' : 'Set the size'}</button>
   </>;
 }
+
+const LABELS_FAILED = 'Could not read the plan labels. Retry, or name rooms on the plan.';
 
 export default function Editor({ step, room, update, navigate, save, notice, startTab = 'furniture' }) {
   const { unit } = useUnits();
@@ -36,8 +39,19 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
   const [deleted, setDeleted] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [namingRooms, setNamingRooms] = useState(false);
-  const roomNameInput = useRef(null);
-  const [labelNameDraft, setLabelNameDraft] = useState(null);
+  // The save button shows "Saved" with a check for a moment after a successful save.
+  const saveButton = useRef(null);
+  const savedTimer = useRef(0);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
+  function saveWithFeedback() {
+    if (!save()) return;
+    setJustSaved(false);
+    requestAnimationFrame(() => setJustSaved(true));
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setJustSaved(false), 2400);
+    flyToSpaces(saveButton.current);
+  }
   const [flat, setFlat] = useState(false);
   const [showWalls, setShowWalls] = useState(true);
   const geometryKey = JSON.stringify([room.width, room.depth, room.outline, room.plan, room.planWalls, Boolean(room.referenceImage)]);
@@ -60,20 +74,20 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       const complete = Object.fromEntries(areas.spaces.map(area => [area.key, spaceEvidence[area.key] ?? { kind: 'unknown', text: '' }]));
       latestUpdate.current({ spaceEvidence: complete });
       setLabelStatus('');
-    }).catch(() => { if (!cancelled) setLabelStatus('Could not read the plan labels. Review space types or retry.'); });
+    }).catch(() => { if (!cancelled) setLabelStatus(LABELS_FAILED); });
     return () => { cancelled = true; };
   }, [geometryKey, room.referenceImage, needsLabels, retryLabels]);
   const [focus, setFocus] = useState(null);
   const focusedRoom = !flat && focus?.geometryKey === geometryKey ? focusAreas.regions.find(area => String(area.id) === focus.id) : null;
   function focusRoomAt(point) {
     const area = focusAreas.at(point);
-    if (!area?.sourceLabelId && needsLabels && labelStatus !== 'Could not read the plan labels. Review space types or retry.') return;
+    if (!area?.sourceLabelId && needsLabels && labelStatus !== LABELS_FAILED) return;
     if (!area) return;
     setFocus({ geometryKey, id: String(area.id) });
     setSelectedId(null);
-    requestAnimationFrame(() => { roomNameInput.current?.focus({ preventScroll: true }); roomNameInput.current?.select(); });
   }
   const [selectedId, setSelectedId] = useState(null);
+  const focusProps = { room, rooms: focusAreas.regions, focusedRoom, onFocus: id => { setFocus(id === '' ? null : { geometryKey, id }); setSelectedId(null); }, reading: needsLabels && !labelStatus.startsWith('Could not') };
   const [draggingType, setDraggingType] = useState(null);
   const [tab, setTab] = useState(startTab);
   const selected = room.furniture.find(item => item.id === selectedId);
@@ -149,28 +163,35 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
   return <>
     {namingRooms && furnishing && room.referenceImage && <RoomNaming room={room} areas={areas} update={update} close={() => setNamingRooms(false)}/>}
     <div className="editor-heading">
-      <div><h1>{title[0]}</h1><p>{title[1]}</p><small className="editor-save-state">{room.updatedAt ? `Last saved ${new Date(room.updatedAt).toLocaleString()}` : 'Not saved yet'}</small></div>
-      {!furnishing && <div className="editor-primary-actions"><button onClick={save}>Save to my spaces</button></div>}
+      <div><h1>{title[0]}</h1><p>{title[1]}</p>{!furnishing && room.updatedAt && <small className="editor-save-state">Last saved {new Date(room.updatedAt).toLocaleString()}</small>}</div>
+      {!furnishing && <div className="editor-primary-actions"><button ref={saveButton} className={`save-button${justSaved ? ' is-saved' : ''}`} aria-label="Save to My Spaces" onClick={saveWithFeedback}>
+        <span className="save-label">Save to My Spaces</span>
+        <span className="save-done" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" strokeWidth="1.6" opacity=".45"/><path d="M6 10.4 8.7 13 14 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>Saved</span>
+      </button></div>}
     </div>
     <p className="editor-feedback" role="status">{notice}</p>
     {room.referenceImage && !room.plan && <div className="scale-banner">
-      <p><strong>Your plan isn’t sized yet.</strong> Enter your home’s width on the Your room step so furniture fits at true size.</p>
+      <p><strong>Your plan isn’t sized yet.</strong> Enter your home’s square footage on the Your room step so furniture fits at true size.</p>
       <button className="secondary" onClick={() => navigate('upload')}>Set the size</button>
     </div>}
     <div className="workspace">
       <div className="workspace-main">
       <section className={`canvas-panel ${draggingType ? 'is-drop-ready' : ''}`}>
         <div className="canvas-toolbar">
-          <span>{draggingType ? <strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong> : focusedRoom ? regionName(room, focusedRoom) : room.name}</span>
+          {draggingType ? <span><strong className="drop-hint">Drop the {getFurniture(draggingType)?.name.toLowerCase()} anywhere in the room</strong></span>
+            : furnishing && !flat ? <RoomFocus {...focusProps}/>
+            : <span>{focusedRoom ? regionName(room, focusedRoom) : room.name}</span>}
           <div className="canvas-view-controls">
-            {furnishing && room.referenceImage && <button className="secondary wall-toggle" onClick={() => setNamingRooms(true)}>Name rooms on plan</button>}
+            {furnishing && room.referenceImage && <button className={`name-rooms${room.roomLabels?.length ? ' secondary is-named' : ''}`} onClick={() => setNamingRooms(true)} title="Click rooms on your plan to name them, then jump between them in 3D">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8.6 1.75H13.5a.75.75 0 0 1 .75.75v4.9a.75.75 0 0 1-.22.53l-6.6 6.6a.75.75 0 0 1-1.06 0L1.47 9.63a.75.75 0 0 1 0-1.06l6.6-6.6a.75.75 0 0 1 .53-.22Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/><circle cx="11" cy="5" r="1.25" fill="currentColor"/></svg>
+              Name rooms on plan
+              {!room.roomLabels?.length && <span className="name-rooms-dot" aria-hidden="true"/>}
+            </button>}
 
-            {furnishing && focusedRoom && <button className="secondary wall-toggle" onClick={() => setFocus(null)}>All rooms</button>}
             {furnishing && !flat && <button type="button" className="secondary wall-toggle wall-switch" aria-pressed={showWalls} aria-label={`Walls ${showWalls ? 'on' : 'off'}`} onClick={() => setShowWalls(value => !value)}>Walls<span className="wall-switch-track" aria-hidden="true"><span/></span></button>}
             <div className="view-toggle"><button className={flat ? 'active' : ''} onClick={() => setFlat(true)}>2D</button><button className={!flat ? 'active' : ''} onClick={() => setFlat(false)}>3D</button></div>
           </div>
         </div>
-        {furnishing && !flat && <RoomNavigator room={room} rooms={focusAreas.regions} focusedRoom={focusedRoom} onFocus={id => { setFocus(id === '' ? null : { geometryKey, id }); setSelectedId(null); }} reading={needsLabels && !labelStatus.startsWith('Could not')}/>}
         {furnishing && (actionMessage || deleted) && <p className="object-feedback" role="status">{actionMessage}{deleted && <button className="text-button" onClick={undoDelete}>Undo delete</button>}</p>}
         {flat
           ? <RoomPreview room={room} flat selectedId={selectedId} onEditSize={furnishing ? editSize : undefined} onDelete={furnishing ? deleteSelected : undefined} onTransform={furnishing ? transformItem : undefined} onSelect={furnishing ? setSelectedId : undefined} onDropFurniture={furnishing ? dropFurniture : undefined}/>
@@ -179,44 +200,10 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
       </section>
       {furnishing && selected && <SelectedPiece room={room} item={selected} change={patch => transformItem(selected.id, patch)}/>}
       </div>
-      <div className="workspace-side">
-        {furnishing && <button className="continue-share" onClick={() => navigate('share')}>Continue to save &amp; share →</button>}
+      <div className={`workspace-side${furnishing ? ' is-furnishing' : ''}`}>
         <aside className="panel controls">
-        {furnishing && focusedRoom ? <label>Room name<input ref={roomNameInput} aria-label="Focused room name" maxLength={80} value={focusedRoom.sourceLabelId ? (labelNameDraft?.id === focusedRoom.sourceLabelId ? labelNameDraft.value : room.roomLabels.find(label => label.id === focusedRoom.sourceLabelId).name) : room.roomNames?.[focusedRoom.key] ?? focusedRoom.name} onChange={event => {
-          if (focusedRoom.sourceLabelId) {
-            const name = event.target.value;
-            setLabelNameDraft({ id: focusedRoom.sourceLabelId, value: name });
-            if (name.trim()) update({ roomLabels: room.roomLabels.map(label => label.id === focusedRoom.sourceLabelId ? { ...label, name } : label) });
-          } else update({ roomNames: { ...room.roomNames, [focusedRoom.key]: event.target.value } });
-        }} onBlur={event => {
-          const name = event.target.value.trim();
-          if (focusedRoom.sourceLabelId) {
-            setLabelNameDraft(null);
-            update({ roomLabels: room.roomLabels.map(label => label.id === focusedRoom.sourceLabelId ? { ...label, name: name || focusedRoom.name } : label) });
-          } else {
-            const roomNames = { ...room.roomNames };
-            if (name) roomNames[focusedRoom.key] = name; else delete roomNames[focusedRoom.key];
-            update({ roomNames });
-          }
-        }}/></label> : <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>}
-        {furnishing && !needsLabels && areas.spaces.length > 0 && focusAreas.regions.length === 0 && <p className="notice">No separate rooms are confirmed. Name rooms on the plan to add focus spots, or check the detected walls.</p>}
+        {!furnishing && <label>Space name<input maxLength={80} value={room.name} onChange={event => update({ name: event.target.value })}/></label>}
         {furnishing && labelStatus && <p className="notice" role="status">{labelStatus}{labelStatus.startsWith('Could not') && <button className="text-button" onClick={() => setRetryLabels(value => value + 1)}>Retry label reading</button>}</p>}
-        {furnishing && focusedRoom && <p className="room-detail-size">{focusedRoom.approximate ? 'Named focus spot · room boundary not confirmed' : <>{formatSize(focusedRoom.right - focusedRoom.left, focusedRoom.bottom - focusedRoom.top, unit)} · {formatArea(focusedRoom.area, unit)}{room.plan?.estimated ? ' · Estimated' : ''}</>}</p>}
-        {furnishing && (areas.spaces.length > 1 || areas.spaces.some(area => area.likelyStorage || area.likelyBathroom || area.kind !== 'room')) && <details className="space-review">
-          <summary>Review space types</summary>
-          <p>Automatic focus excludes bathrooms, laundry spaces and closets. User-named focus spots can confirm room locations when detection is incomplete.</p>
-          {areas.spaces.map(area => <label key={area.key} className="space-review-item">
-            <strong>{regionName(room, area)}</strong>
-            <span>{formatSize(area.right - area.left, area.bottom - area.top, unit)} · {formatArea(area.area, unit)}</span>
-            <select aria-label={`Space type for ${regionName(room, area)}`} value={area.kind} onChange={event => update({ roomTypes: { ...room.roomTypes, [area.key]: event.target.value } })}>
-              <option value="room" disabled={area.evidence && !['room', 'unknown'].includes(area.evidence.kind)}>Room</option><option value="bathroom">Bathroom</option><option value="laundry">Laundry / utility</option><option value="review">Needs boundary review</option><option value="storage">Closet / storage</option>
-            </select>
-            {area.evidence && !['unknown'].includes(area.evidence.kind) && <small>Plan labels: {area.evidence.text}{area.evidence.kind === 'review' ? ' · Room and service labels share this area. Check the walls to separate them.' : ''}</small>}
-            {!area.evidence || area.evidence.kind === 'unknown' ? (!room.roomTypes?.[area.key] && (area.likelyStorage || area.likelyBathroom) && <small>Likely {area.likelyBathroom ? 'bathroom' : 'closet / storage'} based on size</small>) : null}
-          </label>)}
-          <button className="text-button" onClick={() => navigate('upload')}>Check room boundaries</button>
-          {room.referenceImage && <button className="text-button" disabled={needsLabels && !labelStatus.startsWith('Could not')} onClick={() => { update({ spaceEvidence: undefined }); setRetryLabels(value => value + 1); }}>Read labels again</button>}
-        </details>}
         {furnishing ? <>
           <div className="panel-tabs" role="tablist" aria-label="Design tools">{tabs.map(([id, label], index) => <button key={id} id={`tab-${id}`} role="tab" aria-selected={activeTab === id} aria-controls={`panel-${id}`} tabIndex={activeTab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={event => tabKeys(event, index)}>{label}</button>)}</div>
           <div className="tab-panel" role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
@@ -240,7 +227,7 @@ export default function Editor({ step, room, update, navigate, save, notice, sta
     </div>
     <div className="step-footer">
       {furnishing
-        ? <button className="secondary" onClick={() => navigate('upload')}>← Your room</button>
+        ? <><button className="secondary" onClick={() => navigate('upload')}>← Your room</button><button className="continue-share" onClick={() => navigate('share')}>Continue to save &amp; share →</button></>
         : <><button className="secondary" onClick={() => navigate('furnish')}>← Furnish &amp; style</button><button onClick={() => navigate('library')}>View saved spaces →</button></>}
     </div>
   </>;

@@ -3,7 +3,7 @@ export const steps = ['Your room', 'Furnish & style', 'Save & share'];
 export const routes = ['upload', 'furnish', 'share'];
 // Links from the earlier five-step flow still open the matching step.
 export const routeAliases = { walls: 'upload', style: 'furnish' };
-export const createRoom = () => ({ schemaVersion: ROOM_SCHEMA_VERSION, height: DEFAULT_WALL_HEIGHT, id: crypto.randomUUID(), name: 'My living room', width: 5, depth: 4, wallColor: '#e5e9dc', floorColor: '#d4b48c', furniture: [], source: 'Demo layout' });
+export const createRoom = () => ({ schemaVersion: ROOM_SCHEMA_VERSION, height: DEFAULT_WALL_HEIGHT, id: crypto.randomUUID(), name: 'My living room', width: 5, depth: 4, wallColor: '#f9f5ed', floorColor: '#d4b48c', furniture: [], source: 'Demo layout' });
 export function validateUpload(file) {
   if (!file) return 'Choose a floor plan first.';
   if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)) return 'Choose a JPG, PNG, or PDF floor plan.';

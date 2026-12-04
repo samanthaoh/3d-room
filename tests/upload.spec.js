@@ -123,7 +123,7 @@ test('mobile upload supports keyboard file selection and shows the measuring ste
   const chooser = await chooserPromise;
   await chooser.setFiles(await imageFile(page));
   await expect(preview(page)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Your home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home size' })).toBeVisible();
   await picker(page).setInputFiles([]);
   await expect(preview(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

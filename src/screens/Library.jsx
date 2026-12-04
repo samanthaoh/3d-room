@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import RoomPreview from '../components/RoomPreview';
+import RoomPicture from '../components/RoomPicture';
 import { formatSize } from '../room/units.js';
 import { useUnits } from '../components/Units';
 
@@ -19,11 +19,10 @@ export default function Library({ spaces, start, open, remove, duplicate, notice
 
   return <section className="library-page" aria-labelledby="library-title">
     <div className="library-heading">
-      <div><span className="eyebrow">YOUR PERSONAL DESIGN STUDIO</span><h1 id="library-title">Your saved spaces<span>.</span></h1><p>Ideas worth coming back to. Pick a room and make it a little more you.</p></div>
+      <div><h1 id="library-title">My Spaces</h1><p>Rooms you save are stored in this browser on this device. Open one to keep editing.</p></div>
       <button onClick={start}>+ Create a space</button>
     </div>
     {(notice || storageError) && <p className="notice" role="alert">{notice || storageError}</p>}
-    <div className="library-storage"><span aria-hidden="true">⌂</span><div><strong>A home for your ideas</strong><p>Your projects are saved in this browser, ready whenever inspiration returns.</p></div><span className="local-badge">Saved locally</span></div>
     <div className="library-toolbar">
       <h2>All spaces <span>{spaces.length}</span></h2>
       <div className="library-filters">
@@ -36,7 +35,7 @@ export default function Library({ spaces, start, open, remove, duplicate, notice
       <div className="empty-journey"><span>01 &nbsp; Plan your room</span><span>02 &nbsp; Make it yours</span><span>03 &nbsp; Save for later</span></div>
     </div> : projects.length === 0 ? <div className="library-no-results" role="status"><h2>No spaces found.</h2><p>Try a different room name to find your project.</p><button className="secondary" onClick={() => setQuery('')}>Clear search</button></div> : <div className="library-grid">
       {projects.map(room => <article className="project-card" key={room.id}>
-        <div className="project-preview"><RoomPreview room={room}/><span className="project-badge">Room project</span></div>
+        <div className="project-preview"><RoomPicture room={room} label={`${room.name || 'Untitled space'} in 3D: ${formatSize(room.width, room.depth, unit)} with ${room.furniture.length} ${room.furniture.length === 1 ? 'piece' : 'pieces'}`}/><span className="project-badge">Room project</span></div>
         <div className="project-details"><h2>{room.name || 'Untitled space'}</h2><p>{formatSize(room.width, room.depth, unit)} <span>·</span> {room.furniture.length} {room.furniture.length === 1 ? 'piece' : 'pieces'}</p><div className="project-card-footer"><small>{savedDate(room.updatedAt)}</small><button className="text-button" onClick={() => open(room)} aria-label={`Open ${room.name || 'Untitled space'}`}>Open space →</button></div>
           {confirmingId === room.id
             ? <div className="project-confirm" role="group" aria-label={`Confirm deleting ${room.name || 'Untitled space'}`}><p>Delete “{room.name || 'Untitled space'}”? This can't be undone.</p><div><button className="danger-button" onClick={() => { setConfirmingId(null); remove(room); }}>Delete</button><button className="secondary" autoFocus onClick={() => setConfirmingId(null)}>Cancel</button></div></div>

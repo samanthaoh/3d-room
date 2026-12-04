@@ -54,7 +54,7 @@ test('saved spaces can be duplicated and deleted after confirming', async ({ pag
   await page.getByLabel('Space name').fill('Guest room');
   await page.getByRole('button', { name: 'Continue to furnish & style' }).click();
   await saveRoom(page);
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate Guest room' }).click();
   await expect(page.getByRole('heading', { name: 'Guest room (copy)' })).toBeVisible();
   expect(await savedRooms(page)).toHaveLength(2);
@@ -101,4 +101,26 @@ test('furniture can be dragged from the catalog onto the 3D and 2D room', async 
   expect(Number(await page.getByRole('slider', { name: /Horizontal/ }).inputValue())).toBeCloseTo(60, 0);
   // A 2 m couch in a 5 m room can start no further right than 60%, and no higher than the back wall.
   expect(Number(await page.getByRole('slider', { name: /Vertical/ }).inputValue())).toBeCloseTo(0, 0);
+});
+
+test('the furnish side panel opens straight onto the furniture list', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 860 });
+  await page.goto('/#furnish');
+  const panel = page.locator('aside.panel.controls');
+  await expect(panel.getByRole('tab', { name: 'Furniture' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByLabel('Space name')).toHaveCount(0);
+  await expect(panel.getByText('Review space types')).toHaveCount(0);
+  // The first furniture button is on screen without scrolling.
+  const first = panel.getByRole('button', { name: /^Add .* to room$/ }).first();
+  const box = await first.boundingBox();
+  expect(box.y + box.height).toBeLessThan(860);
+  // The panel sits beside the room view, top and bottom lined up.
+  const room = await page.locator('.canvas-panel').boundingBox();
+  const side = await panel.boundingBox();
+  expect(Math.abs(side.y - room.y)).toBeLessThan(2);
+  expect(Math.abs(side.y + side.height - (room.y + room.height))).toBeLessThan(2);
+  expect(side.x).toBeGreaterThan(room.x + room.width);
+  // The space is still named on the Save & share step.
+  await page.getByRole('button', { name: 'Continue to save & share' }).click();
+  await expect(page.getByLabel('Space name')).toBeVisible();
 });

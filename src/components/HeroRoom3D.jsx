@@ -19,8 +19,8 @@ const FURNITURE_START = 2.4;
 const FURNITURE_END = 4.2;
 const SETTLED = FURNITURE_END + 0.8;
 
-const BACKGROUND = '#e9ecdf';
-const PLAN_LINE = '#597854';
+const BACKGROUND = '#ece8df';
+const PLAN_LINE = '#786754';
 const WALL_THICKNESS = 0.1;
 // Walls between the camera and the room drop to a low ledge so the room stays visible.
 const CUTAWAY = 0.14;
@@ -74,7 +74,7 @@ export default function HeroRoom3D() {
     renderer.domElement.style.touchAction = 'pan-y';
     controls.update();
 
-    scene.add(new THREE.HemisphereLight('#ffffff', '#c9d1bf', 2));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#d1cbbf', 2));
     // Light from the front so the inside faces of the far walls keep their color.
     const sun = new THREE.DirectionalLight('#ffffff', 2);
     sun.position.set(6, 12, 8);
@@ -84,7 +84,7 @@ export default function HeroRoom3D() {
     sun.shadow.bias = -0.0004;
     scene.add(sun);
 
-    const grid = new THREE.GridHelper(48, 96, '#cfd7c5', '#dce2d3');
+    const grid = new THREE.GridHelper(48, 96, '#d7d1c5', '#e2ddd3');
     grid.position.y = -0.121;
     grid.material.transparent = true;
     grid.material.opacity = 0.7;

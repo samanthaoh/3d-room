@@ -11,7 +11,7 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await page.goto('/#upload');
   await page.getByRole('button', { name: 'open the sample room' }).click();
   await expect(page).toHaveURL(/#furnish$/);
-  await expect(page.getByLabel('Space name')).toHaveValue(sample.name);
+  await expect(page.getByRole('navigation', { name: 'Room focus' })).toContainText(sample.name);
   await expect(page.getByRole('heading', { name: 'In your room · 8' })).toBeVisible();
   await expect(page.locator('.room-3d canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
@@ -19,7 +19,7 @@ test('sample opens, saves, reopens and resets without replacing an existing save
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await page.locator('.canvas-panel').screenshot({ path: testInfo.outputPath('sample-room-2d.png') });
   await saveRoom(page);
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await expect(page).toHaveURL(/#library$/);
   const saved = (await savedRooms(page))[0];
   expect(transforms(saved.furniture)).toEqual(transforms(sample.furniture));

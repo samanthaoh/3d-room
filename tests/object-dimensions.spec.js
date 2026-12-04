@@ -25,15 +25,16 @@ test('search, add in one click, resize beneath the room, undo and reopen indepen
   await expect(page.getByRole('heading', { name: 'In your room · 1' })).toBeVisible();
   await page.locator('.placed-items button').first().click();
   await editSize(page).getByLabel('Selected object width (m)', { exact: true }).fill('3');
-  await editSize(page).getByLabel('Selected object height (m)', { exact: true }).fill('3');
+  // Pieces must fit under the ceiling, so the new height stays below the default 2.7 m walls.
+  await editSize(page).getByLabel('Selected object height (m)', { exact: true }).fill('1.2');
   await editSize(page).getByRole('button', { name: 'Apply object dimensions' }).click();
   await page.getByRole('button', { name: '2D', exact: true }).click();
   expect(await page.locator('.furniture.sofa').evaluate(el => el.style.width)).toBe('60%');
   const room = await saved(page);
-  expect(room.furniture[0]).toMatchObject({ width: 3, height: 3, depth: 0.9 });
+  expect(room.furniture[0]).toMatchObject({ width: 3, height: 1.2, depth: 0.9 });
   await page.screenshot({ path: testInfo.outputPath('object-dimensions-desktop.png'), fullPage: true });
   await page.reload();
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open My living room' }).click();
   await page.locator('.placed-items button').first().click();
   await expect(editSize(page).getByLabel('Selected object width (m)', { exact: true })).toHaveValue('3');

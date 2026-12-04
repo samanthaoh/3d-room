@@ -15,11 +15,11 @@ function MeasureHelp({ unit }) {
     <summary>How to measure your room</summary>
     <div className="measure-help-body">
       <svg viewBox="0 0 216 128" role="img" aria-label="A room seen from above. Width runs from the left wall to the right wall. Length runs from the back wall to the front wall.">
-        <rect x="34" y="12" width="132" height="92" fill="#f3ede3" stroke="#3a4640" strokeWidth="6"/>
+        <rect x="34" y="12" width="132" height="92" fill="#f3ede3" stroke="#46403a" strokeWidth="6"/>
         <path d="M37 58h126" stroke="#b5502f" strokeWidth="2"/><path d="M37 52v12M163 52v12" stroke="#b5502f" strokeWidth="2"/>
         <rect x="76" y="48" width="48" height="18" rx="9" fill="#fff"/><text x="100" y="61" textAnchor="middle" fontSize="11" fontWeight="700" fill="#b5502f">Width</text>
-        <path d="M184 15v86" stroke="#3f5a36" strokeWidth="2"/><path d="M178 15h12M178 101h12" stroke="#3f5a36" strokeWidth="2"/>
-        <text x="184" y="120" textAnchor="middle" fontSize="11" fontWeight="700" fill="#3f5a36">Length</text>
+        <path d="M184 15v86" stroke="#5a4836" strokeWidth="2"/><path d="M178 15h12M178 101h12" stroke="#5a4836" strokeWidth="2"/>
+        <text x="184" y="120" textAnchor="middle" fontSize="11" fontWeight="700" fill="#5a4836">Length</text>
       </svg>
       <ol>
         <li><strong>Width:</strong> wall to wall, side to side.</li>

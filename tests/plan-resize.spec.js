@@ -55,7 +55,7 @@ test('manual dimensions stretch the floor plan in 2D and 3D and persist its plac
   expect(texture.width / texture.height).toBeCloseTo(9 / 8, 2);
   await page.screenshot({ path: testInfo.outputPath('resized-plan-3d.png'), fullPage: true });
   await page.reload();
-  await page.getByRole('link', { name: 'My spaces', exact: true }).click();
+  await page.getByRole('link', { name: 'My Spaces', exact: true }).click();
   await page.getByRole('button', { name: 'Open Resize plan' }).click();
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await expect(page.locator('.floor-plan img')).toHaveAttribute('style', beforeStyle);

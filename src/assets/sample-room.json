@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "sample-living-dining",
-  "name": "Sage & Oak \u00b7 Living + Dining",
+  "name": "Taupe & Oak \u00b7 Living + Dining",
   "width": 6,
   "depth": 5,
   "height": 2.7,
-  "wallColor": "#e5e9dc",
+  "wallColor": "#dacfb6",
   "floorColor": "#c9a77d",
   "source": "Demo layout",
   "referenceImage": null,

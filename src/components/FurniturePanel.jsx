@@ -45,10 +45,8 @@ export default function FurniturePanel({ room, update, selectedId, select, onDra
     onDragChange?.(pieceType);
   }
   return <>
-    <h3>Add furniture</h3>
-    <p className="panel-instruction">Click a piece to add it, or drag it into the room.</p>
     <div className="catalog-filters">
-      <input id="furniture-search" className="catalog-search" type="search" aria-label="Search furniture" placeholder="Search furniture…" value={query} onChange={event => setQuery(event.target.value)}/>
+      <input id="furniture-search" className="catalog-search" type="search" aria-label="Search furniture" placeholder="Search…" value={query} onChange={event => setQuery(event.target.value)}/>
       <label className="catalog-room-filter"><span className="sr-only">Filter by room type</span><select aria-label="Filter by room type" value={roomFilter} onChange={event => setRoomFilter(event.target.value)}><option value="all">All rooms</option>{furnitureRooms.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
     </div>
     <div className="catalog-groups" id="furniture-catalog" aria-label="Furniture catalog">{furnitureRooms.map(name => [name, catalog.filter(item => item.room === name)]).filter(([, items]) => items.length).map(([name, items]) => <section key={name} className="catalog-group" aria-label={name}>

@@ -38,7 +38,7 @@ The initial stack is React and Vite, with plain CSS and JavaScript. Use two-spac
 
 ## Current behavior and limits
 
-Navigation supports browser Back/Forward and direct hash URLs. Room changes remain in memory across journey steps. Save to my spaces on the Save & share step persists a room in localStorage; reopen it through My spaces after reloading. Starting a new space resets the active draft; unsaved drafts do not survive reloads. There are no accounts or cloud storage.
+Navigation supports browser Back/Forward and direct hash URLs. Room changes remain in memory across journey steps. Save to My Spaces on the Save & share step persists a room in localStorage; reopen it through My Spaces after reloading. Starting a new space resets the active draft; unsaved drafts do not survive reloads. There are no accounts or cloud storage.
 
 Floor plans can be JPG, PNG or PDF, up to 10 MB. PDFs are turned into an image of their first page with pdf.js (loaded only when a PDF is uploaded). Images are resized to at most 1600 pixels on their longest edge and kept as a compact copy in local saves and JSON exports. Files are not sent to a server. The plan is sized automatically (see Floor plans in 2D and 3D): from its doorways, then from the room sizes printed on it when the plan is sharp enough to read. The room's floor is a rectangle; walls found on the plan are built inside it, with doorways as gaps. Doors and windows are not modeled as objects.
 
@@ -54,7 +54,7 @@ Manual visual and interaction checks:
 2. Attach a supported file, check invalid-file feedback, and continue with the labeled sample.
 3. Move through all five steps, change dimensions, add/move/rotate/remove furniture, and apply colors. Revisit earlier steps and verify edits remain.
 4. Switch between 2D and room views in Furnish. Orbit, zoom, pan, and reset the 3D camera. Confirm walls, floor colors, and furniture match your edits. Resize the window and check mobile touch controls and keyboard-accessible camera buttons.
-5. Save a space, visit My spaces, reload, and reopen it. Verify dimensions, furniture, and colors match.
+5. Save a space, visit My Spaces, reload, and reopen it. Verify dimensions, furniture, and colors match.
 6. Download JSON from Share and inspect the room data. Check browser Back/Forward navigation.
 
 Include screenshots or recordings when submitting visual changes for review.
@@ -65,7 +65,7 @@ In Furnish, add each of the seven furniture types and inspect its geometry in 3D
 
 ## Saved-spaces library
 
-My spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Duplicate makes an independent copy named “(copy)”, and Delete asks for confirmation on the card before removing a project. Create a space is available from the page heading. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
+My Spaces displays saved projects as preview cards with room names, dimensions, furniture counts, and saved dates. Search by name or sort by most recently saved/name; Open space resumes editing. Duplicate makes an independent copy named “(copy)”, and Delete asks for confirmation on the card before removing a project. Create a space is available from the page heading. An empty library explains how to create and save a first room, and unmatched searches offer Clear search. Projects remain browser-local.
 
 Manual checks: save two rooms with different names; verify previews and dates, search and clear, switch sort order, and reopen each room. Check the empty state in a browser with no saved projects, then inspect the layout at mobile and desktop widths.
 
@@ -101,9 +101,9 @@ Manual checks: apply each preset; enter decimal dimensions; clear a field and en
 
 ## Saving and reopening projects
 
-Use Save to my spaces on the Save & share step to persist applied dimensions, furniture IDs/types/positions/rotations, finishes, name, and reference image in this browser. The editor confirms successful writes and shows the last-saved time. Repeated saves update the same project ID.
+Use Save to My Spaces on the Save & share step to persist applied dimensions, furniture IDs/types/positions/rotations, finishes, name, and reference image in this browser. The editor confirms successful writes and shows the last-saved time. Repeated saves update the same project ID.
 
-Open My spaces and select Open space to load the latest stored project into Furnish. The restored layout is independent of the saved snapshot: further edits require another save. The library refreshes on entry and when another tab changes browser storage. Reload the page and reopen a card to continue working; unsaved drafts are not restored automatically. Data is specific to this browser and site address, with no account/cloud sync.
+Open My Spaces and select Open space to load the latest stored project into Furnish. The restored layout is independent of the saved snapshot: further edits require another save. The library refreshes on entry and when another tab changes browser storage. Reload the page and reopen a card to continue working; unsaved drafts are not restored automatically. Data is specific to this browser and site address, with no account/cloud sync.
 
 Save errors retain the current edits and do not report success. Unreadable library data blocks writes rather than overwriting the library; unknown records are retained when saving other projects. JSON export on Share is available if browser storage is full or inaccessible.
 
@@ -111,7 +111,7 @@ Manual verification: create two rooms with different dimensions and furniture ar
 
 ## Editor actions
 
-Saving is available only on the Save & share step, through Save to my spaces. Saving shows feedback above the workspace; a failed save keeps your edits and stays on the page. Use My spaces in the main navigation to leave.
+Saving is available only on the Save & share step, through Save to My Spaces. Saving shows feedback above the workspace; a failed save keeps your edits and stays on the page. Use My Spaces in the main navigation to leave.
 
 In Furnish, Add object focuses the furniture catalog. The selected-object toolbar shows the current piece and angle, with Rotate left/right (45°) and Delete object actions; these are disabled until an object is selected. The sidebar also offers a continuous rotation slider and explicit delete button. Undo delete restores the most recently deleted item and its position during the current editor visit. Desktop layouts keep the workspace visible while scrolling through controls.
 
@@ -146,7 +146,7 @@ Saving is explicit and browser-local. Use the same browser profile and site addr
 
 ## Complete project journey
 
-Start with **Create a space** on Home. On **Your room**, upload a plan and measure it, or enter a size on the Room size tab. Continue to **Furnish & style** to arrange furniture (Furniture tab) and choose colors (Colors tab), then continue to **Save & share**. Use **Save to my spaces**, then **View saved spaces**; after reloading, Open restores the project in Furnish & style with its plan and arrangement. JSON download exports the same project. The step links and browser Back/Forward retain the current draft during the session.
+Start with **Create a space** on Home. On **Your room**, upload a plan and measure it, or enter a size on the Room size tab. Continue to **Furnish & style** to arrange furniture (Furniture tab) and choose colors (Colors tab), then continue to **Save & share**. Use **Save to My Spaces**, then **View saved spaces**; after reloading, Open restores the project in Furnish & style with its plan and arrangement. JSON download exports the same project. The step links and browser Back/Forward retain the current draft during the session.
 
 `npm run test:e2e -- tests/project-flow.spec.js` exercises this entire journey at desktop (1440 px) and mobile (390 px) widths. It verifies the current-step indicator, the plan on the floor across screens and reloads, exact furniture transforms, dimensions/colors, JSON export, and starting a clean project without changing the saved one. A separate regression checks that starting a new project during image preparation cancels the old upload's result.
 
@@ -171,7 +171,7 @@ Suggested final demo:
 2. Select Chair 2 (the reading chair), move it slightly or adjust its rotation, then show the same change in 3D.
 3. Select a piece and turn it with the handle above it: 45° with the arrows, or press and drag the middle button.
 4. Open the Colors tab, adjust a finish, then continue to Save & share. Save and download the JSON.
-5. Open My spaces, reload, and reopen the saved sample to demonstrate persistence.
+5. Open My Spaces, reload, and reopen the saved sample to demonstrate persistence.
 
 Run `npm run test:e2e -- tests/sample-room.spec.js` to verify the complete sample and capture 2D/3D screenshots under `test-results/`. Unit tests check validity, all eight pieces, fit, fresh IDs, and exact save/reopen transforms. To reset for another take, return Home and open the sample again; save with a distinct name if retaining multiple takes.
 
